@@ -1,9 +1,9 @@
-// Nút dùng chung (bọc btn daisyUI) — 'ghost' có hover:bg-base-300 tránh lặp lỗi hover trùng màu nền.
+// Nút dùng chung (bọc btn daisyUI) — hover của 'ghost' đậm lên nhờ rule .btn-ghost:hover trong index.css.
 // active=true ép style primary bất kể variant, dùng cho nút điều hướng đang chọn.
 // size/circle/pill mặc định KHÔNG thêm class gì (chỉ áp khi truyền vào) — nhiều nơi gọi cũ đang tự
 // truyền btn-sm/btn-circle/... qua className, không được để mặc định mới đè/xung đột với chúng.
 const VARIANT_CLASSES = {
-  primary: 'btn-primary text-white',
+  primary: 'btn-primary',
   ghost: 'btn-ghost text-base-content/60 hover:text-base-content',
   'ghost-error': 'btn-ghost text-error/70 hover:text-error',
   error: 'bg-error text-white hover:bg-error/90',

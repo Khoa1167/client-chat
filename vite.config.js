@@ -45,7 +45,11 @@ export default defineConfig({
       output: {
         // Tách vendor (node_modules) khỏi code app để cache trình duyệt tốt hơn qua các lần deploy.
         manualChunks(id) {
-          if (id.includes('node_modules')) return 'vendor';
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/three/') || id.includes('\\three\\') || id.includes('@pixiv/three-vrm')) {
+            return 'avatar-vendor';
+          }
+          return 'vendor';
         },
       },
     },

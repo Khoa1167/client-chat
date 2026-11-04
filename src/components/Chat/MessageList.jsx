@@ -7,6 +7,7 @@ import Button from '../common/Button';
 export default function MessageList({
   containerRef, onScroll, hasMore, backgroundStyle,
   messages, onReact, onReply, isDM, partnerReadAt, onForwardClick, onEdit, onViewProfile,
+  onRetryOutbox,
   canPin, pinnedMessageId, onPinMessage, onUnpinMessage, onPollVote, messageTextColor,
   typing, bottomRef, showScrollBottom, onScrollToBottom,
 }) {
@@ -22,6 +23,16 @@ export default function MessageList({
 
         <div className="flex flex-col gap-1.5">
           {messages.map((msg, idx) => {
+            if (msg.outboxStatus) return (
+              <div key={msg.clientMsgId} className="self-end max-w-[min(75vw,26rem)] ml-auto" aria-live="polite">
+                <div className="chat-bubble chat-bubble-primary rounded-2xl rounded-br-[4px] px-3.5 py-2 text-sm whitespace-pre-wrap break-words">{msg.content}</div>
+                {msg.outboxStatus === 'failed' ? (
+                  <button type="button" className="block text-xs text-error mt-1 ml-auto underline disabled:opacity-50" disabled={!msg.canRetry} onClick={() => onRetryOutbox?.(msg)} title={msg.reason || 'Gửi thất bại'}>
+                    {msg.canRetry ? 'Gửi thất bại — gửi lại' : msg.reason === 'no_permission' ? 'Không còn quyền gửi trong phòng' : msg.reason === 'unconfirmed' || msg.reason === 'timeout' ? 'Chưa xác nhận đã gửi — kiểm tra lịch sử' : 'Không thể gửi lại trên thiết bị này'}
+                  </button>
+                ) : <p className="text-xs text-base-content/50 text-right mt-1" role="status">◷ Đang gửi</p>}
+              </div>
+            );
             return (
               <MessageItem
                 key={msg._id}

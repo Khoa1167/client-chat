@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useSocketContext } from '../context/SocketContext';
 import { debugLog } from '../utils/debugLog';
+import { addOutboxEntry } from '../storage/outboxStore';
 
 export const useSocket = () => {
-  const { socket, isConnected, reconnectFailed, mailboxEmitter } = useSocketContext() || {};
+  const { socket, isConnected, reconnectFailed, mailboxEmitter, userId } = useSocketContext() || {};
   const pendingQueue = useRef([]);
 
   useEffect(() => {
@@ -19,6 +20,16 @@ export const useSocket = () => {
   // callback (tùy chọn): ack socket.io cho action cần biết kết quả ngay (vd thu hồi tin nhắn) —
   // có callback thì KHÔNG queue khi mất kết nối, báo lỗi ngay thay vì để UI treo chờ.
   const emit = useCallback((event, data, callback) => {
+    if (event === 'message:send' && data?.type === 'text' && data.clientMsgId) {
+      return addOutboxEntry({
+        userId, clientMsgId: data.clientMsgId, roomId: data.roomId,
+        content: data.content, iv: data.iv, tag: data.tag, encryptedKeys: data.encryptedKeys,
+        scheme: data.scheme, senderDeviceId: data.senderDeviceId, epoch: data.epoch,
+        type: data.type, replyTo: data.replyTo, fileName: data.fileName,
+        ttlSeconds: data.ttlSeconds, aiActionToken: data.aiActionToken, status: 'pending', retryCount: 0,
+        createdAt: new Date().toISOString(),
+      });
+    }
     if (!socket) {
       debugLog(`⚠️ Socket chưa khởi tạo, không thể emit: ${event}`);
       if (callback) callback({ success: false, message: 'Mất kết nối, vui lòng thử lại' });
@@ -40,7 +51,7 @@ export const useSocket = () => {
     } else {
       socket.emit(event, data);
     }
-  }, [socket]);
+  }, [socket, userId]);
 
   // Lắng nghe cả sự kiện real-time từ socket lẫn sự kiện mailbox catch-up (phát nội bộ, không qua
   // network) — để các phòng đang mở tự cập nhật khi kéo được tin nhắn nhỡ sau khi mất mạng.

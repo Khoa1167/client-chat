@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { MessageCircle, Users, Settings, LogOut, ShieldAlert, Megaphone } from '../icons';
+import { MessageCircle, Users, Settings, LogOut, ShieldAlert, Megaphone, Eye } from '../icons';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../hooks/useSocket';
 import { getNotifications } from '../../api/notifications.api';
@@ -9,7 +9,7 @@ import Button from '../common/Button';
 import NotificationsPanel from './NotificationsPanel';
 
 const NavIcon = ({ active, onClick, title, children }) => (
-  <Button active={active} onClick={onClick} title={title} className="btn-circle btn-md lg:btn-lg">
+  <Button active={active} onClick={onClick} title={title} aria-label={title} className="btn-circle btn-sm md:btn-md lg:btn-lg shrink-0">
     {children}
   </Button>
 );
@@ -39,7 +39,7 @@ export default function IconRail({ view, onSelectChat, onSelectFriends, onOpenPr
         onClick={onOpenProfile}
         title="Cài đặt cá nhân"
       >
-        <div className="w-11 rounded-full ring-2 ring-primary/40">
+        <div className="w-9 md:w-11 rounded-full ring-2 ring-primary/40">
           {user.avatar ? (
             <img src={user.avatar} alt="avatar" />
           ) : (
@@ -50,6 +50,9 @@ export default function IconRail({ view, onSelectChat, onSelectFriends, onOpenPr
         </div>
       </div>
 
+      <NavIcon active={location.pathname.startsWith('/posts')} onClick={() => navigate('/posts')} title="Bài viết">
+        <Eye className="w-5 h-5" />
+      </NavIcon>
       <NavIcon active={view === 'chat'} onClick={onSelectChat} title="Đoạn chat">
         <MessageCircle className="w-5 h-5" />
       </NavIcon>
@@ -93,7 +96,7 @@ export default function IconRail({ view, onSelectChat, onSelectFriends, onOpenPr
       <Button
         variant="ghost-error"
         onClick={() => setShowLogoutConfirm(true)}
-        className="btn-circle btn-lg"
+        className="btn-circle btn-sm md:btn-lg shrink-0"
         title="Đăng xuất"
       >
         <LogOut className="w-5 h-5" />

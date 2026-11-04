@@ -49,6 +49,12 @@ export const disableTotp = (payload) =>
 export const logout = () =>
   api.post('/auth/logout').then(res => res.data);
 
+export const registerPushSubscription = (token) =>
+  api.put('/auth/push-subscription', { token });
+
+export const removePushSubscription = () =>
+  api.delete('/auth/push-subscription');
+
 export const getMe = () =>
   api.get('/auth/me').then(res => res.data);
 

@@ -30,7 +30,7 @@ function getWorker() {
 }
 
 // Whisper cần Float32Array mono 16kHz — decode + resample ở main thread (AudioContext không có trong Worker).
-async function decodeToMono16k(blob) {
+export async function decodeToMono16k(blob) {
   const arrayBuffer = await blob.arrayBuffer();
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   const decoded = await audioCtx.decodeAudioData(arrayBuffer);

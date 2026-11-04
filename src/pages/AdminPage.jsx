@@ -13,6 +13,7 @@ import { toast } from '../components/common/toastStore';
 import { listUsers, banUser, unbanUser } from '../api/admin.api';
 import { getReports, resolveReport } from '../api/report.api';
 import { useAuth } from '../context/AuthContext';
+import PostReportsPanel from '../components/Posts/PostReportsPanel';
 
 const REASON_LABELS = {
   spam: 'Spam / Tin nhắn rác',
@@ -29,6 +30,7 @@ const STATUS_META = {
 };
 
 const VIEW_TABS = [
+  { key: 'post-reports', label: 'Báo cáo bài viết' },
   { key: 'reports', label: 'Báo cáo vi phạm' },
   { key: 'users',   label: 'Người dùng' },
 ];
@@ -300,6 +302,7 @@ export default function AdminPage() {
           <Tabs active={view} onChange={setView} tabs={VIEW_TABS} />
         </div>
 
+        {view === 'post-reports' && <PostReportsPanel />}
         {view === 'users' && (
           <div className="p-6">
             <UsersPanel />

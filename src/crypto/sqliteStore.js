@@ -6,7 +6,8 @@ const KEY_NAME = 'sqlite_encryption_key';
 const cacheId = (userId, roomId, messageId) => `${userId}:${roomId}:${messageId}`;
 let databasePromise;
 
-const getOrCreateEncryptionKey = async () => {
+let encryptionKeyPromise;
+const initEncryptionKey = async () => {
   const { value } = await Preferences.get({ key: KEY_NAME });
   if (value) return value;
 
@@ -16,15 +17,19 @@ const getOrCreateEncryptionKey = async () => {
   await Preferences.set({ key: KEY_NAME, value: key });
   return key;
 };
-
-const openDatabase = async () => {
+export const getOrCreateEncryptionKey = () => encryptionKeyPromise ??= initEncryptionKey().catch(error => { encryptionKeyPromise = undefined; throw error; });
+let secretPromise;
+export const ensureEncryptionSecret = () => secretPromise ??= (async () => {
   const key = await getOrCreateEncryptionKey();
   const secret = await CapacitorSQLite.isSecretStored();
-  if (!secret.result) {
-    await CapacitorSQLite.setEncryptionSecret({ passphrase: key });
-  } else if (!(await CapacitorSQLite.checkEncryptionSecret({ passphrase: key })).result) {
+  if (!secret.result) await CapacitorSQLite.setEncryptionSecret({ passphrase: key });
+  else if (!(await CapacitorSQLite.checkEncryptionSecret({ passphrase: key })).result) {
     throw new Error('Không thể mở bộ nhớ tin nhắn được mã hóa trên thiết bị này');
   }
+})().catch(error => { secretPromise = undefined; throw error; });
+
+const openDatabase = async () => {
+  await ensureEncryptionSecret();
 
   const exists = await CapacitorSQLite.isDatabase({ database: DB_NAME });
   await CapacitorSQLite.createConnection({

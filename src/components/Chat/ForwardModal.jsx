@@ -128,7 +128,7 @@ export default function ForwardModal({ isOpen, onClose, messageToForward, onForw
                       className={`btn btn-xs rounded-full font-bold ${
                         hasSent
                           ? 'btn-success btn-outline cursor-default'
-                          : 'btn-primary text-white'
+                          : 'btn-primary'
                       }`}
                     >
                       {hasSent ? <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} strokeWidth={1.8} />Đã gửi</span> : 'Gửi'}

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme-templates.css";
 @plugin "daisyui" {
   themes: light, dark, emerald, nord, sunset, cupcake, corporate, synthwave, cyberpunk, dracula, dim, autumn, night, coffee, winter, silk;
 }
@@ -36,11 +37,47 @@
   --noise: 0;
 }
 
-/* btn-ghost mặc định trong suốt — khó nhận biết ranh giới nút trên nền phẳng khi chưa hover/chạm.
-   Không dùng viền (btn-outline) nữa — tô nhẹ nền bên trong 10% theo màu chữ/màu nút thay vào đó,
-   tự đổi theo từng theme qua color-mix. 1 chỗ áp dụng cho mọi nơi dùng btn-ghost (PC lẫn mobile). */
+/* Rule dùng chung cho mọi theme: chỉ đọc token trong theme-templates.css, không có màu cố định theo phần tử.
+   Màu công tắc/ô chọn/nút đổi theo theme nên không cần gắn class màu (toggle-primary...) vào từng chỗ. */
+.toggle,
+.checkbox,
+.radio {
+  --input-color: var(--ctl-off);
+}
+.toggle:checked,
+.toggle[aria-checked="true"],
+.checkbox:checked,
+.checkbox[aria-checked="true"],
+.radio:checked,
+.radio[aria-checked="true"] {
+  --input-color: var(--ctl-on);
+}
+.checkbox:checked,
+.checkbox[aria-checked="true"] {
+  color: var(--ctl-on-content);
+}
+
+.btn-primary {
+  --btn-color: var(--btn-solid);
+  --btn-fg: var(--btn-solid-content);
+}
+.btn-primary:hover:not(:disabled) {
+  --btn-bg: var(--btn-solid-hover);
+}
+
+/* btn-ghost mặc định trong suốt — khó nhận biết ranh giới nút trên nền phẳng, nên tô nhẹ nền bên trong;
+   hover đậm hơn hẳn (daisyUI hover trùng đúng màu nền thường nên không thấy đổi). */
 .btn-ghost {
-  background-color: color-mix(in oklab, var(--btn-color, var(--color-base-content)) 10%, transparent);
+  background-color: var(--btn-ghost);
+}
+.btn-ghost:hover:not(:disabled) {
+  background-color: var(--btn-ghost-hover);
+}
+
+.btn:disabled,
+.btn[disabled] {
+  background-color: var(--btn-disabled);
+  color: var(--btn-disabled-content);
 }
 
 /* Custom scrollbar for Messenger Light styling */

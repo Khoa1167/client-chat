@@ -208,7 +208,7 @@ export default function FriendList({ onSelectDM, onViewProfile }) {
         </div>
 
         <Tabs
-          className="text-xs gap-1 flex-nowrap overflow-x-auto hide-scrollbar whitespace-nowrap min-w-0 w-fit"
+          className="text-xs flex-nowrap overflow-x-auto hide-scrollbar whitespace-nowrap min-w-0 w-fit"
           tabClassName="flex-shrink-0"
           active={activeTab}
           onChange={setActiveTab}
@@ -216,7 +216,7 @@ export default function FriendList({ onSelectDM, onViewProfile }) {
             { key: 'friends', label: `Tất cả bạn bè ${friends.length > 0 ? `(${friends.length})` : ''}` },
             { key: 'requests', label: `Lời mời kết bạn ${requests.length > 0 ? `(${requests.length})` : ''}` },
             { key: 'groupInvites', label: `Lời mời vào nhóm ${groupInvites.length > 0 ? `(${groupInvites.length})` : ''}` },
-            { key: 'search', label: 'Thêm bạn mới', activeClassName: 'tab-active bg-primary text-primary-content', inactiveClassName: 'text-primary' },
+            { key: 'search', label: 'Thêm bạn mới' },
           ]}
         />
       </div>
@@ -409,7 +409,7 @@ export default function FriendList({ onSelectDM, onViewProfile }) {
                       className={`btn btn-sm rounded-full font-bold ${
                         userItem.requested
                           ? 'bg-warning/10 hover:bg-warning/20 text-warning border-warning/30'
-                          : 'btn-primary text-white'
+                          : 'btn-primary'
                       }`}
                       onClick={() => userItem.requested ? cancelRequest(userItem._id) : sendRequest(userItem._id)}
                     >

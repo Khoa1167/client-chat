@@ -1,44 +1,53 @@
 import { useEffect, useRef, useState } from 'react';
 
+const CLICK_THRESHOLD = 6;
+const clampPosition = (x, y, widthLimit, heightLimit) => ({
+  x: Math.max(10, Math.min(x, Math.max(10, window.innerWidth - widthLimit - 10))),
+  y: Math.max(10, Math.min(y, Math.max(10, window.innerHeight - heightLimit - 10))),
+});
+
 // widthLimit/heightLimit đổi theo loại hiển thị (video/audio) — bong bóng vuông vs tròn khác kích thước.
-export default function useDraggableWidget({ isMinimized, widthLimit, heightLimit }) {
+// onClick (tùy chọn): bấm mà không kéo (di chuyển dưới CLICK_THRESHOLD) thì coi là click, không phải kéo thả.
+export default function useDraggableWidget({ isMinimized, widthLimit, heightLimit, onClick }) {
   const [position, setPosition] = useState({ x: window.innerWidth - 160, y: window.innerHeight - 240 });
   const isDraggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0 });
   const elementStartRef = useRef({ x: 0, y: 0 });
-
+  const hasMovedRef = useRef(false);
+  // Thu nhỏ: về góc dưới phải. Mở rộng: dời lên/trái cho khung nằm trọn màn hình, không tràn xuống dưới.
   useEffect(() => {
-    if (isMinimized) {
-      const defaultX = window.innerWidth - widthLimit;
-      const defaultY = window.innerHeight - heightLimit;
-      const timer = setTimeout(() => setPosition({ x: defaultX, y: defaultY }), 0);
-      return () => clearTimeout(timer);
-    }
+    const timer = setTimeout(() => setPosition((prev) => (isMinimized
+      ? clampPosition(window.innerWidth - widthLimit - 10, window.innerHeight - heightLimit - 10, widthLimit, heightLimit)
+      : clampPosition(prev.x, prev.y, widthLimit, heightLimit))), 0);
+    return () => clearTimeout(timer);
   }, [isMinimized, widthLimit, heightLimit]);
 
   useEffect(() => {
     const handleResize = () => {
-      setPosition(prev => ({
-        x: Math.max(10, Math.min(prev.x, window.innerWidth - widthLimit)),
-        y: Math.max(10, Math.min(prev.y, window.innerHeight - heightLimit)),
-      }));
+      setPosition(prev => clampPosition(prev.x, prev.y, widthLimit, heightLimit));
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [widthLimit, heightLimit]);
 
-  const clamp = (deltaX, deltaY) => ({
-    x: Math.max(10, Math.min(window.innerWidth - widthLimit, elementStartRef.current.x + deltaX)),
-    y: Math.max(10, Math.min(window.innerHeight - heightLimit, elementStartRef.current.y + deltaY)),
-  });
+  const clamp = (deltaX, deltaY) => clampPosition(
+    elementStartRef.current.x + deltaX,
+    elementStartRef.current.y + deltaY,
+    widthLimit,
+    heightLimit,
+  );
 
   const handleMouseMove = (e) => {
     if (!isDraggingRef.current) return;
-    setPosition(clamp(e.clientX - dragStartRef.current.x, e.clientY - dragStartRef.current.y));
+    const deltaX = e.clientX - dragStartRef.current.x;
+    const deltaY = e.clientY - dragStartRef.current.y;
+    if (Math.abs(deltaX) > CLICK_THRESHOLD || Math.abs(deltaY) > CLICK_THRESHOLD) hasMovedRef.current = true;
+    setPosition(clamp(deltaX, deltaY));
   };
 
   const handleMouseUp = () => {
     isDraggingRef.current = false;
+    if (!hasMovedRef.current) onClick?.();
     document.removeEventListener('mousemove', handleMouseMove);
     document.removeEventListener('mouseup', handleMouseUp);
   };
@@ -46,6 +55,7 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
   const handleMouseDown = (e) => {
     if (e.target.closest('button')) return; // Không kéo khi click nút chức năng
     isDraggingRef.current = true;
+    hasMovedRef.current = false;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     elementStartRef.current = { x: position.x, y: position.y };
     document.addEventListener('mousemove', handleMouseMove);
@@ -56,11 +66,15 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
     if (!isDraggingRef.current) return;
     e.preventDefault(); // Chặn cuộn trang khi drag
     const touch = e.touches[0];
-    setPosition(clamp(touch.clientX - dragStartRef.current.x, touch.clientY - dragStartRef.current.y));
+    const deltaX = touch.clientX - dragStartRef.current.x;
+    const deltaY = touch.clientY - dragStartRef.current.y;
+    if (Math.abs(deltaX) > CLICK_THRESHOLD || Math.abs(deltaY) > CLICK_THRESHOLD) hasMovedRef.current = true;
+    setPosition(clamp(deltaX, deltaY));
   };
 
   const handleTouchEnd = () => {
     isDraggingRef.current = false;
+    if (!hasMovedRef.current) onClick?.();
     document.removeEventListener('touchmove', handleTouchMove);
     document.removeEventListener('touchend', handleTouchEnd);
   };
@@ -69,11 +83,12 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
     if (e.target.closest('button')) return;
     const touch = e.touches[0];
     isDraggingRef.current = true;
+    hasMovedRef.current = false;
     dragStartRef.current = { x: touch.clientX, y: touch.clientY };
     elementStartRef.current = { x: position.x, y: position.y };
     document.addEventListener('touchmove', handleTouchMove, { passive: false });
     document.addEventListener('touchend', handleTouchEnd);
   };
 
-  return { position, handleMouseDown, handleTouchStart };
+  return { position, setPosition, handleMouseDown, handleTouchStart };
 }

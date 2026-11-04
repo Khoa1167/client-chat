@@ -12,11 +12,14 @@ import ChatWindow from '../components/Chat/ChatWindow';
 import FriendList from '../components/Chat/FriendList';
 import OtherUserProfileModal from '../components/Profile/OtherUserProfileModal';
 import ProfileModal from '../components/Profile/ProfileModal';
-import { previewInvite, joinViaInvite } from '../api/rooms.api';
+import { getMyRooms, previewInvite, joinViaInvite } from '../api/rooms.api';
 import { useSocket } from '../hooks/useSocket';
 import { useCall } from '../context/CallContext';
 import { useGroupCall } from '../context/GroupCallContext';
 import { ChevronLeft } from '../components/icons';
+import { takePendingPushRoomId } from '../services/pushNotifications';
+
+const isRoomId = value => /^[0-9a-f]{24}$/i.test(value || '');
 
 export default function ChatPage() {
   const location = useLocation();
@@ -71,6 +74,32 @@ export default function ChatPage() {
       setActiveRoom(null);
     }
   }, [location, navigationType]);
+
+  // Push chỉ mang roomId. Luôn tải lại danh sách phòng của chính user trước khi mở, nên click vào
+  // notification cũ sau khi bị kick/xóa phòng không thể vượt qua kiểm tra quyền server.
+  useEffect(() => {
+    const roomId = searchParams.get('room') || takePendingPushRoomId();
+    if (!roomId) return;
+    if (!isRoomId(roomId)) {
+      setSearchParams(params => { params.delete('room'); return params; }, { replace: true });
+      return;
+    }
+    let active = true;
+    getMyRooms().then(rooms => {
+      const room = rooms.find(item => item._id === roomId);
+      if (!active) return;
+      if (!room) {
+        if (searchParams.has('room')) setSearchParams(params => { params.delete('room'); return params; }, { replace: true });
+        return;
+      }
+      setActiveRoom(room);
+      setView('chat');
+      navigate('/', { replace: true, state: { roomId } });
+    }).catch(() => {
+      if (active && searchParams.has('room')) setSearchParams(params => { params.delete('room'); return params; }, { replace: true });
+    });
+    return () => { active = false; };
+  }, [navigate, searchParams, setSearchParams]);
 
   // Mở link/QR mời (?invite=code) — xem trước thông tin phòng trước khi quyết định tham gia
   useEffect(() => {

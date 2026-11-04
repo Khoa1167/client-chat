@@ -26,6 +26,7 @@ import { getAttachmentDownloadUrl } from '../../api/rooms.api';
 import { getUserProfile } from '../../api/friends.api';
 import { decryptFileWithKey } from '../../crypto';
 import { getChatBackgroundStyle, getChatMessageColor } from '../../utils/chatBackgrounds';
+import { removeOutboxEntry, updateOutboxStatus } from '../../storage/outboxStore';
 
 const getDMPartner = (room, currentUser) => {
   if (!room?.isDM || !room?.members) return null;
@@ -166,7 +167,8 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
     if (start.x >= window.innerWidth - 24 && horizontal < 0) setShowMembers(true);
   };
 
-  const handleSend = useCallback(async (content, replyToId, type = 'text', fileName = null, ttlSeconds = null) => {
+  const handleSend = useCallback(async (content, replyToId, type = 'text', fileName = null, ttlSeconds = null, epochOverride = currentEpoch) => {
+    const clientMsgId = type === 'text' ? crypto.randomUUID() : undefined;
     // Dùng roomMembers (state sống) thay vì prop room (snapshot cũ) — tránh wrap Sender Key thừa cho thiết bị đã rời nhóm.
     const roomWithMembers = { ...room, members: roomMembers };
 
@@ -183,10 +185,11 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
     }
 
     try {
-      const payload = await encryptForRoom(roomWithMembers, content, currentEpoch);
+      const payload = await encryptForRoom(roomWithMembers, content, epochOverride, type === 'text');
 
-      emit('message:send', {
+      await emit('message:send', {
         roomId,
+        ...(clientMsgId ? { clientMsgId } : {}),
         ...payload,
         type,
         replyTo: replyToId,
@@ -197,9 +200,27 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
       setReplyTo(null);
     } catch (err) {
       console.error('[E2EE] Send error:', err);
-      toast.error('Không thể mã hóa tin nhắn E2EE');
+      toast.error('Không thể lưu hoặc mã hóa tin nhắn');
+      throw err;
     }
   }, [emit, roomId, room, roomMembers, currentEpoch, setReplyTo, encryptForRoom, encryptFileForRoom, FILE_UPLOAD_CONFIG]);
+
+  const handleRetryOutbox = useCallback(async (message) => {
+    try {
+      if (['timeout', 'unconfirmed', 'send_failed'].includes(message.reason)) {
+        await updateOutboxStatus(user._id, message.clientMsgId, 'pending', null, 0, undefined, true);
+      } else {
+        const latestEpoch = message.reason === 'epoch_stale'
+          ? (await getMyRooms()).find(item => item._id === roomId)?.senderKeyEpoch
+          : undefined;
+        if (message.reason === 'epoch_stale' && latestEpoch === undefined) throw new Error('Không còn quyền gửi trong phòng');
+        await handleSend(message.content, message.replyTo, 'text', null, message.ttlSeconds, latestEpoch);
+        await removeOutboxEntry(user._id, message.clientMsgId);
+      }
+    } catch {
+      toast.error('Không thể gửi lại tin nhắn');
+    }
+  }, [handleSend, user._id, roomId]);
 
   const handleForwardClick = useCallback((message) => {
     setForwardTargetMessage(message);
@@ -347,6 +368,7 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
         )}
 
         <MessageList
+          onRetryOutbox={handleRetryOutbox}
           containerRef={containerRef}
           onScroll={handleMessageScroll}
           hasMore={hasMore}

@@ -201,7 +201,10 @@ export const exportPublicKeyFromPrivateKey = async (privateKey) => {
 
 export const exportSenderKeys = async () => {
   const keyIds = await listStoredKeyIds();
-  const keys = await Promise.all(keyIds.filter(keyId => keyId.startsWith('senderkey_')).map(async keyId => {
+  // Archive liên kết thiết bị mang cả Sender Key và khóa hội thoại AI; archive tự được E2EE.
+  const keys = await Promise.all(keyIds.filter(keyId => (
+    keyId.startsWith('senderkey_') || keyId.startsWith('ai_conversation_')
+  )).map(async keyId => {
     const key = await getPrivateKey(keyId);
     if (!key || key.algorithm.name !== 'AES-GCM') return null;
     return { keyId, raw: await window.crypto.subtle.exportKey('raw', key) };
@@ -212,7 +215,8 @@ export const exportSenderKeys = async () => {
 export const importSenderKeys = async (entries) => {
   if (!Array.isArray(entries)) return;
   for (const entry of entries) {
-    if (!entry?.keyId?.startsWith('senderkey_') || !(entry.raw instanceof ArrayBuffer)) continue;
+    if ((!entry?.keyId?.startsWith('senderkey_') && !entry?.keyId?.startsWith('ai_conversation_'))
+      || !(entry.raw instanceof ArrayBuffer)) continue;
     const key = await window.crypto.subtle.importKey('raw', entry.raw, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
     await storePrivateKey(entry.keyId, key);
   }

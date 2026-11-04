@@ -3,6 +3,10 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import { registerDevice, getMe, login as loginApi, verifyTotpLogin as verifyTotpLoginApi, verifyPasskeyLogin as verifyPasskeyLoginApi, logout as logoutApi } from '../api/auth.api';
 import { setCryptoUserId, clearUserCryptoData, getDeviceId, getE2eeKeyId, getPrivateKey, getPublicKey, generateKeyPair, storePrivateKey, storePublicKey, exportPublicKey, exportPublicKeyFromPrivateKey } from '../crypto';
 import { clearUserAttachments } from '../storage/attachmentStore';
+import { clearAiHistory, clearAiMemories } from '../storage/aiHistoryStore';
+import { clearBotProfile } from '../storage/botProfileStore';
+import { setAiMode } from '../utils/assistant/aiModeGate';
+import { disablePushNotifications, refreshPushNotifications } from '../services/pushNotifications';
 
 const AuthContext = createContext(null);
 
@@ -66,6 +70,11 @@ export const AuthProvider = ({ children }) => {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (!user?._id) return;
+    refreshPushNotifications(user._id).catch(err => console.warn('[Push] Token refresh failed:', err.message));
+  }, [user?._id]);
+
   const finishLogin = async (data, password, remember = false) => {
     // Đăng ký thiết bị TRƯỚC khi setUser — token lúc này vẫn là Bootstrap Token (chỉ vài route
     // whitelist dùng được, xem authWhitelist.js), setUser sớm sẽ khiến ChatPage/Sidebar mount và
@@ -105,12 +114,19 @@ export const AuthProvider = ({ children }) => {
     // Thu hồi token phía server (xóa tokenHash thiết bị + cookie) — nếu không, token cũ (kể cả
     // bản sao bị đánh cắp) vẫn còn hiệu lực trên server tới hạn tự nhiên.
     try {
+      if (user?._id) await disablePushNotifications(user._id, true);
       await logoutApi();
     } catch (err) {
       console.warn('[Auth] Logout revoke error (vẫn đăng xuất local):', err.message);
     }
     await clearUserCryptoData().catch(() => {});
-    if (user?._id) await clearUserAttachments(user._id).catch(() => {});
+    if (user?._id) {
+      await clearUserAttachments(user._id).catch(() => {});
+      await clearAiHistory(user._id).catch(() => {});
+      await clearAiMemories(user._id).catch(() => {});
+      await clearBotProfile(user._id).catch(() => {});
+    }
+    setAiMode(null);
     setCryptoUserId(null);
     setUser(null);
   };

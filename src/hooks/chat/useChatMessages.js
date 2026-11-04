@@ -9,6 +9,7 @@ import {
   processDecryption as processDecryptionFor,
 } from '../../crypto/messageDecryption';
 import { toast } from '../../components/common/toastStore';
+import { getOutboxEntries, onOutboxChange, removeOutboxEntry } from '../../storage/outboxStore';
 
 const mergeMessages = (...groups) => [...new Map(groups.flat().map(message => [message._id, message])).values()]
   .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
@@ -19,6 +20,7 @@ const mergeMessages = (...groups) => [...new Map(groups.flat().map(message => [m
 // Quản lý danh sách tin nhắn: tải/phân trang, giải mã E2EE, socket event message:*/typing:*, react/edit.
 export default function useChatMessages(room, user, { emit, on, isConnected }, { bottomRef, containerRef, encryptForRoom }) {
   const [messages, setMessages] = useState([]);
+  const [outboxMessages, setOutboxMessages] = useState([]);
   const [hasMore, setHasMore] = useState(true);
   const [typing, setTyping] = useState([]);
   const [replyTo, setReplyTo] = useState(null);
@@ -28,7 +30,6 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
   const [partnerReadAt, setPartnerReadAt] = useState(room?.partnerReadAt ? new Date(room.partnerReadAt) : null);
   // Tin nhắn tự hủy — id đã hẹn giờ ẩn rồi, tránh đặt setTimeout trùng mỗi lần messages đổi
   const scheduledExpiryRef = useRef(new Set());
-  const cache = (items) => cacheMessages(user._id, room._id, items).catch(() => {});
   const patchCache = (messageId, patch) => updateCachedMessage(user._id, room._id, messageId, patch).catch(() => {});
 
   // Wrapper gắn roomId hiện tại — logic giải mã thuần túy sống ở crypto/messageDecryption.js (test được độc lập).
@@ -36,6 +37,30 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
   const decryptReplyToPreview = (replyToMsg) => decryptReplyToPreviewFor(room._id, replyToMsg);
   const decryptPollVotes = (pollVotes) => decryptPollVotesFor(room._id, pollVotes);
   const processDecryption = (rawMessages) => processDecryptionFor(room._id, rawMessages);
+
+  useEffect(() => {
+    if (!room) return;
+    let active = true;
+    let revision = 0;
+    const reload = async () => {
+      const request = ++revision;
+      try {
+        const entries = await getOutboxEntries(user._id, room._id);
+        const optimistic = await Promise.all(entries.map(async entry => {
+          const { text, key } = await decryptIncomingMessageFor(room._id, entry);
+          const uncertain = ['timeout', 'unconfirmed', 'send_failed'].includes(entry.reason);
+          const withinDedup = entry.attemptedAt && Date.now() - Date.parse(entry.attemptedAt) < 300000;
+          return { ...entry, _id: entry.clientMsgId, sender: user, content: text, canRetry: !!key && entry.reason !== 'no_permission' && (!uncertain || withinDedup), outboxStatus: entry.status };
+        }));
+        if (active && request === revision) setOutboxMessages(optimistic);
+      } catch (err) {
+        console.error('[Outbox] Không thể tải tin nhắn chờ gửi:', err);
+      }
+    };
+    void reload();
+    const off = onOutboxChange(() => { void reload(); });
+    return () => { active = false; off(); };
+  }, [room, user]);
 
   useEffect(() => {
     if (!room) return;
@@ -89,8 +114,15 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
         const replyToMsg = await decryptReplyToPreview(msg.replyTo);
         const pollVotes = msg.type === 'poll' ? await decryptPollVotes(msg.pollVotes) : undefined;
         const processedMsg = { ...msg, replyTo: replyToMsg, pollVotes, decryptedText, content: decryptedText, rawContent: msg.content, __key: key };
-        setMessages(prev => mergeMessages(prev, [processedMsg]));
-        cache([processedMsg]);
+        setMessages(prev => mergeMessages(prev.filter(item => !msg.clientMsgId || item.clientMsgId !== msg.clientMsgId), [processedMsg]));
+        try {
+          await cacheMessages(user._id, room._id, [processedMsg]);
+          if (msg.clientMsgId && msg.sender?._id?.toString() === user._id?.toString()) {
+            await removeOutboxEntry(user._id, msg.clientMsgId);
+          }
+        } catch (err) {
+          console.error('[Outbox] Không thể lưu tin nhắn đã nhận:', err);
+        }
         if (msg.sender?._id?.toString() === user._id?.toString()) {
           bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
         }
@@ -203,7 +235,7 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
   }, [emit, encryptForRoom]);
 
   return {
-    messages, setMessages,
+    messages: mergeMessages(messages, outboxMessages.filter(item => item.roomId === room?._id && !messages.some(msg => msg.clientMsgId === item.clientMsgId))), setMessages,
     hasMore, typing, replyTo, setReplyTo,
     processDecryption, loadMore,
     handleReact, handleTyping, handleEdit, handlePollVote,

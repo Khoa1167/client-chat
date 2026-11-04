@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Cancel01Icon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 import { format } from 'date-fns';
@@ -53,6 +54,7 @@ export default function ProfileModal({ onClose }) {
           </div>
 
           <h3 className="text-xl font-bold tracking-tight mt-1">{user.nickname || user.username}</h3>
+          <Link to={`/posts/user/${user._id}`} className="btn btn-sm btn-ghost" onClick={onClose}>Xem bài viết</Link>
 
           {user.bio && (
             <p className="text-xs italic text-base-content/70 bg-base-200/80 px-3.5 py-1.5 rounded-xl border border-base-300 max-w-xs mt-1 leading-relaxed">

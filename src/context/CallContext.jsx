@@ -100,7 +100,8 @@ export function CallProvider({ children }) {
     }
   }, []);
 
-  const startCall = useCallback(async (partner, type) => {
+  // aiActionToken: chỉ có khi trợ lý bắt đầu cuộc gọi; server kiểm tra token trước khi đổ chuông.
+  const startCall = useCallback(async (partner, type, { aiActionToken } = {}) => {
     try {
       setCallState('ringing-out');
       setCallType(type);
@@ -127,7 +128,7 @@ export function CallProvider({ children }) {
       stream.getTracks().forEach(track => pc.addTrack(track, stream));
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      emit('call:request', { receiverId: partner._id, signalData: offer, type });
+      emit('call:request', { receiverId: partner._id, signalData: offer, type, ...(aiActionToken ? { aiActionToken } : {}) });
     } catch (error) {
       console.error('Không thể bắt đầu cuộc gọi:', error);
       toast.error('Không thể truy cập camera hoặc microphone.');
@@ -333,7 +334,8 @@ export function CallProvider({ children }) {
       setIsRemoteScreenSharing(sharing === true);
     });
     const offCallFailed = on('call:failed', ({ reason }) => {
-      toast.error(reason === 'offline' ? 'Người dùng hiện đang ngoại tuyến.' : 'Cuộc gọi thất bại.');
+      const messages = { offline: 'Người dùng hiện đang ngoại tuyến.', ai_not_allowed: 'Trợ lý chưa được phép thực hiện cuộc gọi này.' };
+      toast.error(messages[reason] ?? 'Cuộc gọi thất bại.');
       cleanupCall();
     });
     return () => {
@@ -350,7 +352,7 @@ export function CallProvider({ children }) {
 
   useEffect(() => disposeCall, [disposeCall]);
 
-  const value = useMemo(() => ({ startCall }), [startCall]);
+  const value = useMemo(() => ({ startCall, endCall, callState }), [startCall, endCall, callState]);
   return (
     <CallContext.Provider value={value}>
       {children}

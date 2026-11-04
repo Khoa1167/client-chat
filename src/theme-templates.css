@@ -1,0 +1,224 @@
+/* Template màu theo từng theme: mỗi theme một khối token, giá trị hex tường minh nên sửa tay được.
+   Rule dùng token nằm ở index.css; theme-templates.test.js kiểm tra đủ 17 khối và độ tương phản
+   (chữ trên nút >= 4.5:1, công tắc/ô chọn bật và tắt so với nền >= 3:1). Thêm theme mới phải thêm khối ở đây. */
+
+[data-theme="aurora"] {
+  --ctl-on: #7264e4;
+  --ctl-on-content: #ffffff;
+  --ctl-off: #74717f;
+  --btn-solid: #7264e4;
+  --btn-solid-hover: #6251cf;
+  --btn-solid-content: #ffffff;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="emerald"] {
+  --ctl-on: #3fa768;
+  --ctl-on-content: #000000;
+  --ctl-off: #8f949d;
+  --btn-solid: #66cc8a;
+  --btn-solid-hover: #52b878;
+  --btn-solid-content: #223d30;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 24%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="light"] {
+  --ctl-on: #422ad5;
+  --ctl-on-content: #e0e7ff;
+  --ctl-off: #8b8b8d;
+  --btn-solid: #422ad5;
+  --btn-solid-hover: #3702c0;
+  --btn-solid-content: #e0e7ff;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="dark"] {
+  --ctl-on: #5b56f8;
+  --ctl-on-content: #edf1fe;
+  --ctl-off: #7a838a;
+  --btn-solid: #5b56f8;
+  --btn-solid-hover: #4d41e3;
+  --btn-solid-content: #edf1fe;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="nord"] {
+  --ctl-on: #5e81ac;
+  --ctl-on-content: #03060b;
+  --ctl-off: #848891;
+  --btn-solid: #5e81ac;
+  --btn-solid-hover: #5a7da7;
+  --btn-solid-content: #03060b;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="sunset"] {
+  --ctl-on: #ff865b;
+  --ctl-on-content: #160603;
+  --ctl-off: #596a79;
+  --btn-solid: #ff865b;
+  --btn-solid-hover: #ff996e;
+  --btn-solid-content: #160603;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="cupcake"] {
+  --ctl-on: #00a28c;
+  --ctl-on-content: #000000;
+  --ctl-off: #918595;
+  --btn-solid: #44ebd3;
+  --btn-solid-hover: #34e1c9;
+  --btn-solid-content: #005d58;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="corporate"] {
+  --ctl-on: #007ac6;
+  --ctl-on-content: #ffffff;
+  --ctl-off: #8c8d94;
+  --btn-solid: #007ac6;
+  --btn-solid-hover: #0068b2;
+  --btn-solid-content: #ffffff;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="synthwave"] {
+  --ctl-on: #f861b4;
+  --ctl-on-content: #500323;
+  --ctl-off: #555997;
+  --btn-solid: #f861b4;
+  --btn-solid-hover: #ff75c7;
+  --btn-solid-content: #500323;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="cyberpunk"] {
+  --ctl-on: #e95184;
+  --ctl-on-content: #180408;
+  --ctl-off: #8c8528;
+  --btn-solid: #ff6596;
+  --btn-solid-hover: #e95184;
+  --btn-solid-content: #180408;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="dracula"] {
+  --ctl-on: #ff79c6;
+  --ctl-on-content: #16050e;
+  --ctl-off: #86878b;
+  --btn-solid: #ff79c6;
+  --btn-solid-hover: #ff8cd9;
+  --btn-solid-content: #16050e;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="dim"] {
+  --ctl-on: #9fe88d;
+  --ctl-on-content: #091307;
+  --ctl-off: #6e7e89;
+  --btn-solid: #9fe88d;
+  --btn-solid-hover: #b3fca0;
+  --btn-solid-content: #091307;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="autumn"] {
+  --ctl-on: #8c0327;
+  --ctl-on-content: #edd0d0;
+  --ctl-off: #838383;
+  --btn-solid: #8c0327;
+  --btn-solid-hover: #780017;
+  --btn-solid-content: #edd0d0;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="night"] {
+  --ctl-on: #3abdf7;
+  --ctl-on-content: #010d15;
+  --ctl-off: #636874;
+  --btn-solid: #3abdf7;
+  --btn-solid-hover: #52d1ff;
+  --btn-solid-content: #010d15;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="coffee"] {
+  --ctl-on: #db924c;
+  --ctl-on-content: #110802;
+  --ctl-off: #856a49;
+  --btn-solid: #db924c;
+  --btn-solid-hover: #efa55f;
+  --btn-solid-content: #110802;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="winter"] {
+  --ctl-on: #0056eb;
+  --ctl-on-content: #cee4ff;
+  --ctl-off: #8895a5;
+  --btn-solid: #0056eb;
+  --btn-solid-hover: #0040d6;
+  --btn-solid-content: #cee4ff;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 24%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+[data-theme="silk"] {
+  --ctl-on: #1c1c29;
+  --ctl-on-content: #e1ff00;
+  --ctl-off: #908c89;
+  --btn-solid: #1c1c29;
+  --btn-solid-hover: #0f0e1b;
+  --btn-solid-content: #e1ff00;
+  --btn-ghost: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --btn-ghost-hover: color-mix(in oklab, var(--color-base-content) 24%, transparent);
+  --btn-disabled: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --btn-disabled-content: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}

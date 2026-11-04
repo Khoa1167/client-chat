@@ -10,10 +10,13 @@ import Login       from './components/Auth/Login';
 import Register    from './components/Auth/Register';
 import SetNickname from './components/Auth/SetNickname';
 import ChatPage    from './pages/ChatPage';
+import PostsPage from './pages/PostsPage';
 import AdminPage   from './pages/AdminPage';
 import SettingsPage from './pages/SettingsPage';
 import ToastContainer from './components/common/ToastContainer';
 import FullPageLoading from './components/common/FullPageLoading';
+import BotWidget from './components/BotWidget/BotWidget';
+import { listenForPushActions } from './services/pushNotifications';
 
 const PrivateRoute = () => {
   const { user, loading } = useAuth();
@@ -24,6 +27,7 @@ const PrivateRoute = () => {
       <CallProvider>
         <GroupCallProvider>
           <Outlet />
+          <BotWidget />
         </GroupCallProvider>
       </CallProvider>
     </SocketProvider>
@@ -60,6 +64,16 @@ export default function App() {
     return () => { listenerPromise.then(listener => listener.remove()); };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    let remove;
+    listenForPushActions().then(cleanup => {
+      if (cancelled) cleanup();
+      else remove = cleanup;
+    }).catch(err => console.warn('[Push] Action listener failed:', err.message));
+    return () => { cancelled = true; remove?.(); };
+  }, []);
+
   return (
     <ThemeProvider>
       <AuthProvider>
@@ -84,6 +98,9 @@ export default function App() {
                 </AdminRoute>
               } />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/posts" element={<PostsPage />} />
+              <Route path="/posts/user/:author" element={<PostsPage />} />
+              <Route path="/posts/:id" element={<PostsPage />} />
               <Route path="/" element={<ChatPage />} />
             </Route>
           </Routes>

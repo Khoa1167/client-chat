@@ -11,20 +11,25 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "electron:start": "npm run build && npx cap sync electron && npx cap open electron",
     "lint": "eslint .",
     "test": "node --test",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "^7.0.1",
     "@capacitor-community/sqlite": "^8.1.1",
     "@capacitor/android": "^8.5.1",
     "@capacitor/app": "^8.1.1",
     "@capacitor/core": "^8.5.1",
     "@capacitor/filesystem": "^8.0.0",
     "@capacitor/preferences": "^8.0.0",
+    "@capacitor/push-notifications": "^8.1.2",
     "@hugeicons/core-free-icons": "^4.3.0",
     "@hugeicons/react": "^1.1.10",
     "@huggingface/transformers": "^4.2.0",
+    "@pixiv/three-vrm": "^3.5.5",
+    "@pixiv/three-vrm-animation": "^3.5.5",
     "@simplewebauthn/browser": "^14.0.0",
     "@tailwindcss/vite": "^4.3.2",
     "axios": "^1.16.1",
@@ -39,13 +44,15 @@
     "react-dom": "^19.2.6",
     "react-router-dom": "^7.16.0",
     "socket.io-client": "^4.8.3",
-    "tailwindcss": "^4.3.2"
+    "tailwindcss": "^4.3.2",
+    "three": "^0.186.0"
   },
   "overrides": {
     "adm-zip": "^0.6.0",
     "sharp": "^0.35.4"
   },
   "devDependencies": {
+    "@capacitor-community/electron": "^5.0.1",
     "@capacitor/cli": "^8.5.1",
     "@eslint/js": "^10.0.1",
     "@types/react": "^19.2.14",

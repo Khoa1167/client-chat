@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { X } from '../icons';
@@ -8,6 +9,10 @@ import { getNotifications, markNotificationsRead } from '../../api/notifications
 import { toast } from '../common/toastStore';
 
 const TYPE_TEXT = {
+  post_reacted: n => `${displayName(n.fromUser)} đã bày tỏ cảm xúc với ${n.comment ? 'bình luận' : 'bài viết'} của bạn`,
+  post_commented: n => `${displayName(n.fromUser)} đã bình luận về bài viết của bạn`,
+  post_replied: n => `${displayName(n.fromUser)} đã trả lời bình luận của bạn`,
+  post_shared: n => `${displayName(n.fromUser)} đã chia sẻ bài viết của bạn`,
   friend_request: (n) => `${displayName(n.fromUser)} đã gửi cho bạn lời mời kết bạn`,
   friend_accepted: (n) => `${displayName(n.fromUser)} đã chấp nhận lời mời kết bạn của bạn`,
   group_added: (n) => `${displayName(n.fromUser)} đã thêm bạn vào nhóm ${n.room?.name || ''}`,
@@ -26,6 +31,7 @@ function displayName(user) {
 // Mobile: chiếm trọn màn hình như 1 tab riêng (đứng cạnh Đoạn chat/Bạn bè), thanh tab dưới vẫn lộ ra
 // để bấm chuyển tab khác — chỉ khác breakpoint qua class md:, không tách logic/component riêng.
 export default function NotificationsPanel({ onClose, onGoToChat, onGoToFriends }) {
+  const navigate = useNavigate();
   const { on } = useSocket();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +60,9 @@ export default function NotificationsPanel({ onClose, onGoToChat, onGoToFriends 
   }, [onClose]);
 
   const handleClick = (notif) => {
-    if (notif.type === 'friend_request' || notif.type === 'friend_accepted') {
+    if (notif.post) {
+      navigate(`/posts/${notif.post}${notif.comment ? `?comment=${notif.comment}` : ''}`);
+    } else if (notif.type === 'friend_request' || notif.type === 'friend_accepted') {
       onGoToFriends?.();
     } else {
       onGoToChat?.();

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { AlertCircleIcon, ArrowRight01Icon, Cancel01Icon, UserStatusIcon } from '@hugeicons/core-free-icons';
 import { ShieldCheck, ChevronRight, QrCode } from '../icons';
@@ -269,6 +270,7 @@ export default function OtherUserProfileModal({ userId, onClose, onSelectRoom, o
                     </div>
                   ) : (
                     <div className="flex items-center gap-1.5">
+                      <Link to={`/posts/user/${userId}`} onClick={onClose} className="btn btn-sm btn-ghost">Xem bài viết</Link>
                       <h3 className="text-xl font-bold tracking-tight">
                         {profile.customAlias || profile.user.nickname}
                       </h3>

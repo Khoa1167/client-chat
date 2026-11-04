@@ -5,6 +5,9 @@ import { useAuth } from './AuthContext';
 import { toast } from '../components/common/toastStore';
 import { debugLog } from '../utils/debugLog';
 import { cacheMessages, updateCachedMessage } from '../crypto';
+import { getMyRooms } from '../api/rooms.api';
+import { getOutboxEntries, onOutboxChange, removeOutboxEntry, updateOutboxStatus } from '../storage/outboxStore';
+import { distributeOutboxSenderKey } from '../hooks/chat/useRoomEncryption';
 
 const SocketContext = createContext(null);
 
@@ -40,12 +43,88 @@ export const SocketProvider = ({ children }) => {
 
     let mailboxPulling = false;
     let stopped = false;
+    let flushing = false;
+    let needsFlush = false;
+    let flushTimer;
+
+    const flushOutbox = async () => {
+      if (flushing || !socket.connected || stopped) return;
+      flushing = true;
+      try {
+        const entries = [];
+        for (const entry of await getOutboxEntries(user._id)) {
+          if (entry.status !== 'pending') continue;
+          const tooOld = Date.now() - Date.parse(entry.createdAt) > 24 * 60 * 60 * 1000;
+          const uncertain = entry.attemptedAt && Date.now() - Date.parse(entry.attemptedAt) > 300000;
+          if (tooOld || uncertain || entry.retryCount >= 3) {
+            await updateOutboxStatus(user._id, entry.clientMsgId, 'failed', entry.attemptedAt ? 'unconfirmed' : 'expired', entry.retryCount);
+          } else entries.push(entry);
+        }
+        if (!entries.length) return;
+        const rooms = new Map((await getMyRooms()).map(room => [room._id, room]));
+        const distributed = new Set();
+        for (const entry of entries) {
+          if (!socket.connected || stopped) break;
+          const room = rooms.get(entry.roomId);
+          if (!room || (room.senderKeyEpoch !== entry.epoch && !entry.attemptedAt)) {
+            const reason = !room ? (entry.attemptedAt ? 'unconfirmed' : 'no_permission') : 'epoch_stale';
+            await updateOutboxStatus(user._id, entry.clientMsgId, 'failed', reason, entry.retryCount);
+            continue;
+          }
+          const distributionKey = `${entry.roomId}:${entry.senderDeviceId}:${entry.epoch}`;
+          if (room.senderKeyEpoch === entry.epoch && !distributed.has(distributionKey)) {
+            try {
+              await distributeOutboxSenderKey(entry.roomId, entry.senderDeviceId, entry.epoch);
+            } catch (err) {
+              if (err.message === 'Không còn Sender Key để gửi tin nhắn chờ') {
+                await updateOutboxStatus(user._id, entry.clientMsgId, 'failed', 'missing_key', entry.retryCount);
+                continue;
+              }
+              throw err;
+            }
+            distributed.add(distributionKey);
+          }
+          const payload = Object.fromEntries(Object.entries(entry).filter(([key]) => !['userId', 'status', 'reason', 'retryCount', 'createdAt', 'attemptedAt'].includes(key)));
+          await updateOutboxStatus(user._id, entry.clientMsgId, 'pending', null, entry.retryCount, new Date().toISOString());
+          const result = await new Promise(resolve => socket.timeout(8000).emit('message:send', payload, (error, response) => resolve(error ? { success: false, code: 'TIMEOUT' } : response)));
+          if (!socket.connected || stopped) break;
+          if (result?.success) {
+            // ACK cũng chứa message thật; xử lý được cả khi broadcast vừa bị mất trên đường về.
+            await cacheMessages(user._id, entry.roomId, [result.message]);
+            mailboxEmitter.dispatchEvent(new CustomEvent('message:new', { detail: result.message }));
+            await removeOutboxEntry(user._id, entry.clientMsgId);
+          } else if (result?.code === 'RATE_LIMITED' || result?.code === 'IN_PROGRESS') {
+            const wait = result.code === 'RATE_LIMITED' ? (result.retryAfter || 1) * 1000 : 1000;
+            flushTimer = setTimeout(flushOutbox, wait);
+            break;
+          } else if (result?.code === 'TIMEOUT') {
+            await updateOutboxStatus(user._id, entry.clientMsgId, entry.retryCount >= 2 ? 'failed' : 'pending', 'timeout', entry.retryCount + 1);
+            flushTimer = setTimeout(flushOutbox, 1500);
+            break;
+          } else {
+            await updateOutboxStatus(user._id, entry.clientMsgId, 'failed', result?.code?.toLowerCase() || 'send_failed', entry.retryCount + 1);
+          }
+          // 8 tin / 5 giây trên server, kể cả khi vừa reconnect với nhiều tin tồn.
+          await new Promise(resolve => { flushTimer = setTimeout(resolve, 650); });
+        }
+      } catch (err) {
+        console.error('[Outbox] Không thể gửi hàng đợi:', err);
+        flushTimer = setTimeout(flushOutbox, 5000);
+      } finally {
+        flushing = false;
+        if (needsFlush && !stopped) {
+          needsFlush = false;
+          void flushOutbox();
+        }
+      }
+    };
 
     const onConnect = () => {
       debugLog('⚡ Socket: Kết nối thành công! ID:', socket.id);
       setIsConnected(true);
       setReconnectFailed(false);
       void pullMailbox();
+      void flushOutbox();
     };
 
     const onConnectError = (err) => {
@@ -117,7 +196,23 @@ export const SocketProvider = ({ children }) => {
     socket.io.on('reconnect', onReconnect);
     socket.io.on('reconnect_failed', onReconnectFailed);
     socket.on('mailbox:event', onMailboxEvent);
-    if (socket.connected) void pullMailbox();
+    const offOutboxChange = onOutboxChange((event) => {
+      if (event.detail !== 'add') return;
+      if (flushing) needsFlush = true;
+      else void flushOutbox();
+    });
+    const onNewMessage = async (msg) => {
+      if (msg.clientMsgId && msg.sender?._id?.toString() === user._id?.toString()) {
+        try {
+          await cacheMessages(user._id, msg.room?.toString(), [msg]);
+          await removeOutboxEntry(user._id, msg.clientMsgId);
+        } catch (err) {
+          console.error('[Outbox] Không thể lưu tin nhắn đã gửi:', err);
+        }
+      }
+    };
+    socket.on('message:new', onNewMessage);
+    if (socket.connected) { void pullMailbox(); void flushOutbox(); }
 
     // Đảm bảo socket kết nối lại nếu bị ngắt trong StrictMode cleanup
     if (!socket.connected) {
@@ -134,6 +229,9 @@ export const SocketProvider = ({ children }) => {
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
+      if (flushTimer) clearTimeout(flushTimer);
+      offOutboxChange();
+      socket.off('message:new', onNewMessage);
       socket.off('connect', onConnect);
       socket.off('connect_error', onConnectError);
       socket.off('disconnect', onDisconnect);
@@ -145,7 +243,7 @@ export const SocketProvider = ({ children }) => {
   }, [socket, user?._id, mailboxEmitter]);
 
   return (
-    <SocketContext.Provider value={{ socket, isConnected, reconnectFailed, mailboxEmitter }}>
+    <SocketContext.Provider value={{ socket, isConnected, reconnectFailed, mailboxEmitter, userId: user?._id }}>
       {children}
     </SocketContext.Provider>
   );

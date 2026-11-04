@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Cancel01Icon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import IconRail from '../components/Chat/IconRail';
@@ -12,6 +12,9 @@ import TotpSettings from '../components/Settings/TotpSettings';
 import DeleteAccountSection from '../components/Settings/DeleteAccountSection';
 import DeviceLinkModal from '../components/Settings/DeviceLinkModal';
 import BackupRestoreSection from '../components/Settings/BackupRestoreSection';
+import AiSettings from '../components/Settings/AiSettings';
+import BotProfileSettings from '../components/Settings/BotProfileSettings';
+import AssistantPermissions from '../components/Settings/AssistantPermissions';
 import Modal from '../components/common/Modal';
 import ConfirmModal from '../components/common/ConfirmModal';
 import Tabs from '../components/common/Tabs';
@@ -31,6 +34,9 @@ import { isOnDeviceEnabled, setOnDeviceEnabled } from '../utils/onDeviceTranscri
 import useTimedMessage from '../hooks/useTimedMessage';
 import useImageUpload from '../hooks/useImageUpload';
 import { getBlockedUsers, unblockUser } from '../api/friends.api';
+import {
+  disablePushNotifications, enablePushNotifications, isAndroidPushSupported, isPushNotificationsEnabled,
+} from '../services/pushNotifications';
 
 // Khớp default trong server/src/models/User.js, dùng khi user.privacySettings chưa có. Chỉ 2 mức:
 // 'friends' (bạn bè xem được) / 'private' (không ai xem được, kể cả bạn bè).
@@ -61,6 +67,8 @@ const SETTINGS_TABS = [
   { key: 'password', label: 'Đổi mật khẩu' },
   { key: 'security', label: 'Bảo mật' },
   { key: 'privacy', label: 'Riêng tư' },
+  { key: 'ai', label: 'Trợ lý AI' },
+  { key: 'notifications', label: 'Thông báo' },
   { key: 'blocked', label: 'Đã chặn' },
   { key: 'devices', label: 'Quản lý thiết bị' },
   { key: 'login-history', label: 'Lịch sử đăng nhập' },
@@ -68,7 +76,15 @@ const SETTINGS_TABS = [
 
 export default function SettingsPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState('info');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const tab = SETTINGS_TABS.some(({ key }) => key === requestedTab) ? requestedTab : 'info';
+  const setTab = (key) => {
+    const next = new URLSearchParams(searchParams);
+    if (key === 'info') next.delete('tab');
+    else next.set('tab', key);
+    setSearchParams(next, { replace: true });
+  };
   const [showProfile, setShowProfile] = useState(false);
   const [showDeviceLink, setShowDeviceLink] = useState(false);
   const { theme, changeTheme, availableThemes } = useTheme();
@@ -367,6 +383,22 @@ export default function SettingsPage() {
   // Riêng trình duyệt này (localStorage, không đồng bộ server) — bật/tắt phiên âm giọng nói
   // on-device cho voice note (xem client/src/utils/onDeviceTranscriber.js, MessageItem.jsx).
   const [onDeviceOn, setOnDeviceOn] = useState(isOnDeviceEnabled);
+  const [pushEnabled, setPushEnabled] = useState(() => isPushNotificationsEnabled(user?._id));
+  const [pushLoading, setPushLoading] = useState(false);
+
+  const handlePushToggle = async (enabled) => {
+    setPushLoading(true);
+    try {
+      if (enabled) await enablePushNotifications(user._id);
+      else await disablePushNotifications(user._id);
+      setPushEnabled(enabled);
+      toast.success(enabled ? 'Đã bật thông báo tin nhắn' : 'Đã tắt thông báo tin nhắn');
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Không thể cập nhật thông báo');
+    } finally {
+      setPushLoading(false);
+    }
+  };
 
   const handleSavePrivacy = async (e) => {
     e.preventDefault();
@@ -917,6 +949,37 @@ export default function SettingsPage() {
                   {privacyLoading ? 'Đang lưu...' : 'Lưu cài đặt riêng tư'}
                 </Button>
               </form>
+            )}
+
+            {tab === 'ai' && (
+              <>
+                <BotProfileSettings />
+                <AssistantPermissions />
+                <AiSettings />
+              </>
+            )}
+
+            {tab === 'notifications' && (
+              <div className="flex flex-col gap-3">
+                {isAndroidPushSupported() ? (
+                  <label className="flex items-center justify-between gap-3 text-xs cursor-pointer bg-base-100 rounded-xl px-3 py-2.5 border border-base-300">
+                    <span className="flex-1 min-w-0">
+                      <span className="font-semibold">Thông báo tin nhắn</span>
+                      <br />
+                      <span className="text-base-content/50">Chỉ báo có tin nhắn mới, không hiển thị nội dung đã mã hóa.</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      className="toggle toggle-primary flex-shrink-0"
+                      checked={pushEnabled}
+                      disabled={pushLoading}
+                      onChange={event => handlePushToggle(event.target.checked)}
+                    />
+                  </label>
+                ) : (
+                  <p className="text-xs text-base-content/60">Thông báo đẩy hiện hỗ trợ ứng dụng Android.</p>
+                )}
+              </div>
             )}
 
             {/* Phiên âm on-device — riêng trình duyệt này, không đồng bộ tài khoản nên tách khỏi

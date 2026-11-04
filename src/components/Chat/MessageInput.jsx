@@ -10,6 +10,7 @@ import { safeGet, safeSet, safeRemove } from '../../utils/safeStorage';
 import useVoiceRecorder from '../../hooks/chat/useVoiceRecorder';
 import useDictation from '../../hooks/chat/useDictation';
 import useConfirm from '../../hooks/useConfirm';
+import { subscribeDraft } from '../../utils/botDraftBus';
 
 // Phải khớp giới hạn multer ở server (server/src/routes/rooms.js) — chặn sớm ở client, server vẫn enforce thật.
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
@@ -52,6 +53,8 @@ export default function MessageInput({ onSend, onTyping, replyTo, onCancelReply,
     if (value) safeSet(localStorage, `disappearing_ttl_${roomId}`, String(value));
     else safeRemove(localStorage, `disappearing_ttl_${roomId}`);
   };
+
+  useEffect(() => subscribeDraft(setContent), []);
 
   const [isSending, setIsSending] = useState(false);
   const [checkingLink, setCheckingLink] = useState(false);

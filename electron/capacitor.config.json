@@ -1,0 +1,16 @@
+{
+  "appId": "com.virtualyourself.chatapp",
+  "appName": "Chat App",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "PushNotifications": {
+      "presentationOptions": []
+    }
+  }
+}
