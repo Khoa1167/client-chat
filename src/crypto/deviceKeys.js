@@ -16,6 +16,7 @@ const requireUserId = () => {
 };
 
 const scopedKey = key => `${requireUserId()}:${key}`;
+export const getCryptoUserId = requireUserId;
 
 export const setCryptoUserId = (userId) => {
   activeUserId = userId ? String(userId) : null;
@@ -167,7 +168,7 @@ export const generateKeyPair = async () => {
       publicExponent: new Uint8Array([1, 0, 1]),
       hash: 'SHA-256',
     },
-    true, // privateKey extractable để backup/recovery
+    false, // private key không xuất ra được (kể cả khi có XSS); public key vẫn export được
     ['encrypt', 'decrypt']
   );
 };
@@ -186,17 +187,6 @@ export const importPublicKey = async (jwkString) => {
     true,
     ['encrypt']
   );
-};
-
-export const exportPublicKeyFromPrivateKey = async (privateKey) => {
-  const privateJwk = await window.crypto.subtle.exportKey('jwk', privateKey);
-  const publicJwk = {
-    kty: privateJwk.kty,
-    n: privateJwk.n,
-    e: privateJwk.e,
-    ext: true
-  };
-  return JSON.stringify(publicJwk);
 };
 
 export const exportSenderKeys = async () => {

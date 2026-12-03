@@ -3,6 +3,7 @@
 export * from './deviceKeys';
 export * from './sessionKey';
 export * from './senderKey';
+export * from './keyPinning';
 export * from './attachmentCrypto';
 export * from './safetyNumber';
 export * from './messageCache';

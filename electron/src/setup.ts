@@ -6,7 +6,7 @@ import {
 } from '@capacitor-community/electron';
 import chokidar from 'chokidar';
 import type { MenuItemConstructorOptions } from 'electron';
-import { app, BrowserWindow, Menu, MenuItem, nativeImage, Tray, session } from 'electron';
+import { app, BrowserWindow, Menu, MenuItem, nativeImage, Tray, session, shell } from 'electron';
 import electronIsDev from 'electron-is-dev';
 import electronServe from 'electron-serve';
 import windowStateKeeper from 'electron-window-state';
@@ -115,8 +115,10 @@ export class ElectronCapacitorApp {
       width: this.mainWindowState.width,
       height: this.mainWindowState.height,
       webPreferences: {
-        nodeIntegration: true,
+        // Renderer không có Node; preload vẫn cần Node để nạp plugin Capacitor nên tắt sandbox.
+        nodeIntegration: false,
         contextIsolation: true,
+        sandbox: false,
         // Use preload to inject the electron varriant overrides for capacitor plugins.
         // preload: join(app.getAppPath(), "node_modules", "@capacitor-community", "electron", "dist", "runtime", "electron-rt.js"),
         preload: preloadPath,
@@ -182,16 +184,25 @@ export class ElectronCapacitorApp {
     }
 
     // Security
-    this.MainWindow.webContents.setWindowOpenHandler((details) => {
-      if (!details.url.includes(this.customScheme)) {
-        return { action: 'deny' };
-      } else {
-        return { action: 'allow' };
+    // Chỉ trang của app được chạy trong cửa sổ (có IPC tới plugin); link http(s) mở bằng trình duyệt ngoài.
+    const isAppUrl = (url: string) => {
+      try {
+        return new URL(url).protocol === `${this.customScheme}:`;
+      } catch {
+        return false;
       }
+    };
+    const openExternally = (url: string) => {
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    };
+    this.MainWindow.webContents.setWindowOpenHandler((details) => {
+      openExternally(details.url);
+      return { action: 'deny' };
     });
-    this.MainWindow.webContents.on('will-navigate', (event, _newURL) => {
-      if (!this.MainWindow.webContents.getURL().includes(this.customScheme)) {
+    this.MainWindow.webContents.on('will-navigate', (event, newURL) => {
+      if (!isAppUrl(newURL)) {
         event.preventDefault();
+        openExternally(newURL);
       }
     });
 
@@ -216,17 +227,32 @@ export class ElectronCapacitorApp {
   }
 }
 
+// CSP: script chỉ từ app (+ Turnstile, runtime wasm của model on-device); API/socket/R2 qua https/wss.
+function buildContentSecurityPolicy(customScheme: string): string {
+  const self = `${customScheme}://*`;
+  const devScript = electronIsDev ? " 'unsafe-eval' devtools://*" : '';
+  return [
+    `default-src ${self}`,
+    `script-src ${self} https://challenges.cloudflare.com https://cdn.jsdelivr.net 'wasm-unsafe-eval'${devScript}`,
+    `style-src ${self} 'unsafe-inline' https://fonts.googleapis.com`,
+    `font-src ${self} https://fonts.gstatic.com data:`,
+    `img-src ${self} https: data: blob:`,
+    `media-src ${self} https: blob:`,
+    `connect-src ${self} https: wss: blob: data:`,
+    `worker-src ${self} blob:`,
+    'frame-src https://challenges.cloudflare.com',
+    "object-src 'none'",
+    "base-uri 'none'",
+  ].join('; ');
+}
+
 // Set a CSP up for our application based on the custom scheme
 export function setupContentSecurityPolicy(customScheme: string): void {
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
         ...details.responseHeaders,
-        'Content-Security-Policy': [
-          electronIsDev
-            ? `default-src ${customScheme}://* 'unsafe-inline' devtools://* 'unsafe-eval' data:`
-            : `default-src ${customScheme}://* 'unsafe-inline' data:`,
-        ],
+        'Content-Security-Policy': [buildContentSecurityPolicy(customScheme)],
       },
     });
   });

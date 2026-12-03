@@ -12,5 +12,6 @@
     "PushNotifications": {
       "presentationOptions": []
     }
-  }
+  },
+  "loggingBehavior": "none"
 }

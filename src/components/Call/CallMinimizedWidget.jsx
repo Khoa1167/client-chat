@@ -2,8 +2,7 @@ import useDraggableWidget from '../../hooks/useDraggableWidget';
 
 const hiddenAudioVideoStyle = { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' };
 
-// localVideoRef/remoteVideoRef nhận từ component cha (không tự tạo) — cha đã set srcObject vào
-// 2 ref này, cần đúng ref đó gắn vào phần tử <video> đang thật sự render ở đây.
+// localVideoRef/remoteVideoRef là callback ref của cha: gắn stream vào <video> mỗi khi được mount.
 export default function CallMinimizedWidget({
   callType,
   remoteStream,

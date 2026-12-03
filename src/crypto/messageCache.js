@@ -24,3 +24,5 @@ export const iterateAllCachedMessages = async function* (userId, batchSize = 100
 export const mergeCachedMessages = async (userId, roomId, messages) => (await getEngine()).mergeCachedMessages(userId, roomId, messages);
 export const updateCachedMessage = async (userId, roomId, messageId, patch) => (await getEngine()).updateCachedMessage(userId, roomId, messageId, patch);
 export const deleteCachedMessage = async (userId, roomId, messageId) => (await getEngine()).deleteCachedMessage(userId, roomId, messageId);
+
+export const clearUserMessages = async (userId) => (await getEngine()).clearUserMessages(userId);

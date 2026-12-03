@@ -38,8 +38,9 @@ const PrivateRoute = () => {
 // thay vì hiện lại form — session vẫn còn hiệu lực, không phải đã đăng xuất.
 const PublicOnlyRoute = ({ children }) => {
   const { user, loading } = useAuth();
+  const from = useLocation().state?.from;
   if (loading) return <FullPageLoading />;
-  return user ? <Navigate to="/" replace /> : children;
+  return user ? <Navigate to={from ? `${from.pathname}${from.search}` : '/'} replace /> : children;
 };
 
 const AdminRoute = ({ children }) => {

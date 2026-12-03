@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  cacheMessages, getCachedMessagesPage, updateCachedMessage, deleteCachedMessage,
+  cacheMessages, getCachedMessagesPage, updateCachedMessage, deleteCachedMessage, messageAad,
 } from '../../crypto';
 import {
   decryptIncomingMessage as decryptIncomingMessageFor,
@@ -29,13 +29,14 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
   // Mốc đối phương đọc gần nhất (chỉ DM) — khởi tạo từ room (đã tính sẵn server-side), cập nhật live qua 'room:read'.
   const [partnerReadAt, setPartnerReadAt] = useState(room?.partnerReadAt ? new Date(room.partnerReadAt) : null);
   // Tin nhắn tự hủy — id đã hẹn giờ ẩn rồi, tránh đặt setTimeout trùng mỗi lần messages đổi
-  const scheduledExpiryRef = useRef(new Set());
+  const expiryTimersRef = useRef(new Map());
+  const typingNamesRef = useRef(new Map());
   const patchCache = (messageId, patch) => updateCachedMessage(user._id, room._id, messageId, patch).catch(() => {});
 
   // Wrapper gắn roomId hiện tại — logic giải mã thuần túy sống ở crypto/messageDecryption.js (test được độc lập).
   const decryptIncomingMessage = (msg) => decryptIncomingMessageFor(room._id, msg);
   const decryptReplyToPreview = (replyToMsg) => decryptReplyToPreviewFor(room._id, replyToMsg);
-  const decryptPollVotes = (pollVotes) => decryptPollVotesFor(room._id, pollVotes);
+  const decryptPollVotes = (pollVotes, pollId) => decryptPollVotesFor(room._id, pollVotes, pollId);
   const processDecryption = (rawMessages) => processDecryptionFor(room._id, rawMessages);
 
   useEffect(() => {
@@ -87,21 +88,28 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
   }, [room]);
 
   // Tin nhắn tự hủy tự ẩn đúng lúc hết hạn — MongoDB TTL chỉ dọn vật lý phía server, ẩn UI phải tự lo ở client.
+  // Timer giữ trong ref, chỉ hủy khi unmount: messages đổi không được làm mất hẹn giờ đã đặt.
   useEffect(() => {
-    const timers = [];
+    const timers = expiryTimersRef.current;
     messages.forEach(m => {
-      if (!m.expiresAt || scheduledExpiryRef.current.has(m._id)) return;
-      scheduledExpiryRef.current.add(m._id);
+      if (!m.expiresAt || timers.has(m._id)) return;
       const msUntilExpiry = new Date(m.expiresAt).getTime() - Date.now();
       const hide = () => {
         setMessages(prev => prev.filter(x => x._id !== m._id));
         deleteCachedMessage(user._id, room._id, m._id).catch(() => {});
       };
-      if (msUntilExpiry <= 0) { hide(); return; }
-      timers.push(setTimeout(hide, msUntilExpiry));
+      timers.set(m._id, msUntilExpiry <= 0 ? null : setTimeout(hide, msUntilExpiry));
+      if (msUntilExpiry <= 0) hide();
     });
-    return () => timers.forEach(clearTimeout);
   }, [messages, room, user]);
+
+  useEffect(() => {
+    const timers = expiryTimersRef.current;
+    return () => {
+      timers.forEach(clearTimeout);
+      timers.clear();
+    };
+  }, []);
 
   // Lắng nghe các sự kiện WebSocket liên quan tới danh sách tin nhắn (message:*, typing:*)
   useEffect(() => {
@@ -112,7 +120,7 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
       if (msg.room?.toString() === room._id?.toString()) {
         const { text: decryptedText, key } = await decryptIncomingMessage(msg);
         const replyToMsg = await decryptReplyToPreview(msg.replyTo);
-        const pollVotes = msg.type === 'poll' ? await decryptPollVotes(msg.pollVotes) : undefined;
+        const pollVotes = msg.type === 'poll' ? await decryptPollVotes(msg.pollVotes, msg._id) : undefined;
         const processedMsg = { ...msg, replyTo: replyToMsg, pollVotes, decryptedText, content: decryptedText, rawContent: msg.content, __key: key };
         setMessages(prev => mergeMessages(prev.filter(item => !msg.clientMsgId || item.clientMsgId !== msg.clientMsgId), [processedMsg]));
         try {
@@ -144,7 +152,7 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
     });
 
     const offEdited = on('message:edited', async ({ messageId, content, iv, tag, encryptedKeys, scheme, senderDeviceId, epoch, isEdited }) => {
-      const { text: decryptedText, key } = await decryptIncomingMessage({ content, iv, tag, encryptedKeys, scheme, senderDeviceId, epoch });
+      const { text: decryptedText, key } = await decryptIncomingMessage({ _id: messageId, content, iv, tag, encryptedKeys, scheme, senderDeviceId, epoch, isEdited: true });
       patchCache(messageId, { content: decryptedText, decryptedText, rawContent: content, iv, tag, encryptedKeys, scheme, senderDeviceId, epoch, isEdited });
       setMessages(prev =>
         prev.map(m => m._id === messageId
@@ -154,7 +162,7 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
     });
 
     const offPollVoted = on('poll:voted', async ({ messageId, pollVotes }) => {
-      const decryptedVotes = await decryptPollVotes(pollVotes);
+      const decryptedVotes = await decryptPollVotes(pollVotes, messageId);
       setMessages(prev => prev.map(m => m._id === messageId ? { ...m, pollVotes: decryptedVotes } : m));
       patchCache(messageId, { pollVotes: decryptedVotes });
     });
@@ -165,11 +173,14 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
 
     const offTypingStart = on('typing:start', ({ userId: uid, username, roomId }) => {
       if (roomId === room._id && uid !== user._id) {
-        setTyping(prev => prev.includes(username) ? prev : [...prev, username]);
+        typingNamesRef.current.set(String(uid), username);
+        setTyping([...new Set(typingNamesRef.current.values())]);
       }
     });
-    const offTypingStop = on('typing:stop', ({ roomId }) => {
-      if (roomId === room._id) setTyping([]);
+    const offTypingStop = on('typing:stop', ({ userId: uid, roomId }) => {
+      if (roomId !== room._id) return;
+      typingNamesRef.current.delete(String(uid));
+      setTyping([...new Set(typingNamesRef.current.values())]);
     });
 
     return () => {
@@ -214,7 +225,7 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
 
   const handleEdit = useCallback(async (messageId, newContent) => {
     try {
-      const payload = await encryptForRoom(newContent);
+      const payload = await encryptForRoom(newContent, messageAad.edit(messageId));
       emit('message:edit', { messageId, ...payload });
     } catch (err) {
       console.error('[E2EE] Edit error:', err);
@@ -224,7 +235,7 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
 
   const handlePollVote = useCallback(async (messageId, optionIndex) => {
     try {
-      const payload = await encryptForRoom(JSON.stringify({ optionIndex }));
+      const payload = await encryptForRoom(JSON.stringify({ optionIndex }), messageAad.vote(messageId, user._id));
       emit('poll:vote', { messageId, ...payload }, (response) => {
         if (!response?.success) toast.error(response?.message || 'Không thể bỏ phiếu');
       });
@@ -232,7 +243,7 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
       console.error('[E2EE] Poll vote error:', err);
       toast.error('Không thể mã hóa phiếu bầu');
     }
-  }, [emit, encryptForRoom]);
+  }, [emit, encryptForRoom, user]);
 
   return {
     messages: mergeMessages(messages, outboxMessages.filter(item => item.roomId === room?._id && !messages.some(msg => msg.clientMsgId === item.clientMsgId))), setMessages,

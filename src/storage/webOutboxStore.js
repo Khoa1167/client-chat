@@ -30,3 +30,13 @@ export const updateOutboxStatus = async (userId, clientMsgId, status, reason, re
     if (request.result?.userId === userId) store.put({ ...request.result, status, reason, retryCount, attemptedAt: request.result.attemptedAt || attemptedAt });
   };
 });
+
+export const clearUserOutbox = async (userId) => transact('readwrite', store => {
+  const request = store.openCursor();
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (!cursor) return;
+    if (cursor.value?.userId === userId) cursor.delete();
+    cursor.continue();
+  };
+});

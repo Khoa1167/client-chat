@@ -16,6 +16,7 @@ async function registerCurrentTokenImpl() {
   let resolveToken;
   let rejectToken;
   const registered = new Promise((resolve, reject) => { resolveToken = resolve; rejectToken = reject; });
+  registered.catch(() => {}); // lỗi đến sau timeout không thành unhandled rejection; race vẫn nhận lỗi
   const [registration, registrationError] = await Promise.all([
     PushNotifications.addListener('registration', async ({ value }) => {
       try {

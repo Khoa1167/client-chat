@@ -24,7 +24,7 @@ import useRoomManagement from '../../hooks/chat/useRoomManagement';
 import { getMyRooms } from '../../api/rooms.api';
 import { getAttachmentDownloadUrl } from '../../api/rooms.api';
 import { getUserProfile } from '../../api/friends.api';
-import { decryptFileWithKey } from '../../crypto';
+import { decryptFileWithKey, messageAad } from '../../crypto';
 import { getChatBackgroundStyle, getChatMessageColor } from '../../utils/chatBackgrounds';
 import { removeOutboxEntry, updateOutboxStatus } from '../../storage/outboxStore';
 
@@ -68,7 +68,7 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
 
   // Bọc encryptForRoom với room/members/epoch hiện hành — useChatMessages chỉ cần gọi "mã hóa text này".
   const encryptDraftForRoom = useCallback(
-    (text) => encryptForRoom({ ...room, members: roomMembers }, text, currentEpoch),
+    (text, aad) => encryptForRoom({ ...room, members: roomMembers }, text, { aad, epochOverride: currentEpoch }),
     [room, roomMembers, currentEpoch, encryptForRoom]
   );
 
@@ -168,7 +168,8 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
   };
 
   const handleSend = useCallback(async (content, replyToId, type = 'text', fileName = null, ttlSeconds = null, epochOverride = currentEpoch) => {
-    const clientMsgId = type === 'text' ? crypto.randomUUID() : undefined;
+    const clientMsgId = crypto.randomUUID();
+    const aad = messageAad.message(clientMsgId);
     // Dùng roomMembers (state sống) thay vì prop room (snapshot cũ) — tránh wrap Sender Key thừa cho thiết bị đã rời nhóm.
     const roomWithMembers = { ...room, members: roomMembers };
 
@@ -178,18 +179,19 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
       const payload = await encryptFileForRoom(roomWithMembers, arrayBuffer, type, {
         fileName: fileName || content.name || '',
         mimeType: content.type || '',
+        aad,
       }, currentEpoch);
-      emit('message:send', { roomId, ...payload, type, replyTo: replyToId, fileName: null, ttlSeconds });
+      emit('message:send', { roomId, clientMsgId, ...payload, type, replyTo: replyToId, fileName: null, ttlSeconds });
       setReplyTo(null);
       return;
     }
 
     try {
-      const payload = await encryptForRoom(roomWithMembers, content, epochOverride, type === 'text');
+      const payload = await encryptForRoom(roomWithMembers, content, { aad, epochOverride, allowDeferredDistribution: type === 'text' });
 
       await emit('message:send', {
         roomId,
-        ...(clientMsgId ? { clientMsgId } : {}),
+        clientMsgId,
         ...payload,
         type,
         replyTo: replyToId,
@@ -241,6 +243,8 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
       }
 
       let payload;
+      const clientMsgId = crypto.randomUUID();
+      const aad = messageAad.message(clientMsgId);
       if (FILE_UPLOAD_CONFIG[originalMsg.type]) {
         // File mã hóa bằng key phòng gốc, phòng đích key khác — phải tải+giải mã rồi mã hóa+upload lại, không bọc URL như text.
         if (!originalMsg.__key) {
@@ -256,13 +260,15 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
         payload = await encryptFileForRoom(targetRoom, decrypted.arrayBuffer, originalMsg.type, {
           fileName: pointer.name || '',
           mimeType: pointer.mimeType || decrypted.mimeType,
+          aad,
         });
       } else {
-        payload = await encryptForRoom(targetRoom, originalMsg.content);
+        payload = await encryptForRoom(targetRoom, originalMsg.content, { aad });
       }
 
       emit('message:send', {
         roomId: targetRoomId,
+        clientMsgId,
         ...payload,
         type: originalMsg.type,
         fileName: null,

@@ -3,38 +3,26 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Cancel01Icon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
-import { computeFingerprint, getDeviceId } from '../../crypto';
+import { computeSafetyNumber, repinUserDevices, verifiedKey } from '../../crypto';
 import { getUserDevices } from '../../api/users.api';
 import { safeGet, safeSet } from '../../utils/safeStorage';
 
 export default function SafetyNumberModal({ user, contactUser, onClose, zIndex }) {
   const [myFingerprint, setMyFingerprint] = useState('Đang tính toán...');
   const [contactFingerprint, setContactFingerprint] = useState('Đang tính toán...');
-  const storageKey = `verified_sn_${user._id}_${contactUser._id}`;
+  const storageKey = verifiedKey(user._id, contactUser._id);
+  const [contactDevices, setContactDevices] = useState([]);
   // Modal luôn mount mới mỗi lần mở nên đọc 1 lần lúc mount là đủ.
   const [isVerified, setIsVerified] = useState(() => safeGet(localStorage, storageKey) === 'true');
 
   useEffect(() => {
     const calcFingerprints = async () => {
-      const currentDeviceId = getDeviceId();
-      const myActiveDevice = user.devices?.find(d => d.deviceId === currentDeviceId && !d.isRevoked)
-        || user.devices?.find(d => !d.isRevoked);
-      if (myActiveDevice) {
-        const fp = await computeFingerprint(myActiveDevice.publicKey);
-        setMyFingerprint(fp);
-      } else {
-        setMyFingerprint('Chưa đăng ký thiết bị');
-      }
+      setMyFingerprint(await computeSafetyNumber(user.devices) || 'Chưa đăng ký thiết bị');
 
       try {
-        const contactDevices = await getUserDevices(contactUser._id);
-        if (contactDevices && contactDevices.length > 0) {
-          const latestDevice = contactDevices.sort((a, b) => new Date(b.registeredAt) - new Date(a.registeredAt))[0];
-          const fp = await computeFingerprint(latestDevice.publicKey);
-          setContactFingerprint(fp);
-        } else {
-          setContactFingerprint('Chưa đăng ký thiết bị');
-        }
+        const devices = await getUserDevices(contactUser._id);
+        setContactDevices(devices || []);
+        setContactFingerprint(await computeSafetyNumber(devices) || 'Chưa đăng ký thiết bị');
       } catch (err) {
         console.error('[E2EE] Không thể tải thiết bị của đối phương:', err);
         setContactFingerprint('Không thể tải mã của đối phương');
@@ -44,8 +32,11 @@ export default function SafetyNumberModal({ user, contactUser, onClose, zIndex }
     calcFingerprints();
   }, [user, contactUser, storageKey]);
 
-  const toggleVerify = () => {
+  // Xác minh = tin bộ khóa đang hiển thị: ghim lại khóa hiện tại của đối phương.
+  const toggleVerify = async () => {
     const nextState = !isVerified;
+    if (nextState && !contactDevices.length) return;
+    if (nextState) await repinUserDevices(String(contactUser._id), contactDevices);
     setIsVerified(nextState);
     safeSet(localStorage, storageKey, nextState ? 'true' : 'false');
   };

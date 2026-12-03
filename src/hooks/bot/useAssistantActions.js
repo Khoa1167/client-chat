@@ -16,6 +16,7 @@ import { MAX_CHOICES, createDialog, nextStep, promptFor } from '../../utils/assi
 import { CANCEL_WINDOW_MS, createPendingAction } from '../../utils/assistant/pendingAction';
 import useRoomEncryption from '../chat/useRoomEncryption';
 import { useSocket } from '../useSocket';
+import { messageAad } from '../../crypto';
 
 const CANCEL_HINT = 'Gõ "hủy" hoặc bấm Hủy để dừng.';
 const WINDOW_SECONDS = CANCEL_WINDOW_MS / 1000;
@@ -106,7 +107,7 @@ export default function useAssistantActions(userId, permissions, catalog) {
 
   // Mã hóa và đưa tin vào outbox bằng đúng luồng của ChatWindow; actionId làm clientMsgId và jti của token.
   const sendMessage = useCallback(async (contact, room, content, actionId, aiActionToken) => {
-    const payload = await encryptForRoom(room, content, undefined, true);
+    const payload = await encryptForRoom(room, content, { aad: messageAad.message(actionId), allowDeferredDistribution: true });
     await emit('message:send', {
       roomId: room._id, clientMsgId: actionId, ...payload, type: 'text', fileName: null, ttlSeconds: null, aiActionToken,
     });

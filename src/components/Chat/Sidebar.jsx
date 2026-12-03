@@ -9,44 +9,19 @@ import { toast } from '../common/toastStore';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../hooks/useSocket';
 import {
-  getSenderKeyDoc, getMyRooms,
+  getMyRooms,
   createRoom as createRoomApi,
 } from '../../api/rooms.api';
 import { getFriends, getDmRoom } from '../../api/friends.api';
-import {
-  getDeviceId, getPrivateKey, getHistoryKey, listHistoryKeyIds,
-  unwrapSenderKey, decryptWithSenderKey, storeSenderKey, getSenderKey,
-} from '../../crypto';
+import { decryptIncomingMessage } from '../../crypto/messageDecryption';
 
 const getDMPartner = (room, currentUser) => {
   if (!room?.isDM || !room?.members) return null;
   return room.members.find(m => m._id?.toString() !== currentUser._id?.toString());
 };
 
-// Giải mã preview bằng Sender Key. Sidebar tự giải mã độc lập với ChatWindow.
-const decryptRoomMessage = async (msg, roomId) => {
-  const devId = getDeviceId();
-  try {
-    let senderKey = await getSenderKey(roomId, msg.senderDeviceId, msg.epoch);
-    if (!senderKey) {
-      const dist = await getSenderKeyDoc(roomId, { epoch: msg.epoch, senderDeviceId: msg.senderDeviceId });
-      for (const keyId of [devId, ...listHistoryKeyIds()]) {
-        const wrapped = dist.encryptedKeys?.[keyId];
-        if (!wrapped) continue;
-        const privateKey = keyId === devId ? await getPrivateKey(keyId) : await getHistoryKey(keyId);
-        if (!privateKey) continue;
-        senderKey = await unwrapSenderKey(wrapped, privateKey);
-        await storeSenderKey(roomId, msg.senderDeviceId, msg.epoch, senderKey);
-        break;
-      }
-      if (!senderKey) return '[Không thể giải mã tin nhắn — Thiết bị này chưa được phân phối Sender Key]';
-    }
-    return decryptWithSenderKey(msg, senderKey);
-  } catch (err) {
-    console.error('[E2EE] Sender Key fetch error:', err);
-    return '[Không thể giải mã tin nhắn — Chưa có Sender Key]';
-  }
-};
+// Giải mã preview tin cuối — dùng chung luồng giải mã (xác minh chữ ký, AAD) với ChatWindow.
+const decryptRoomMessage = async (msg, roomId) => (await decryptIncomingMessage(roomId, msg)).text;
 
 export default function Sidebar({ activeRoom, onSelectRoom }) {
   const { user }             = useAuth();
@@ -187,7 +162,7 @@ export default function Sidebar({ activeRoom, onSelectRoom }) {
         if (!targetRoom) return prev;
         // roomId chỉ suy ra được từ state hiện có (payload message:edited không kèm roomId) —
         // giải mã xong mới cập nhật state ở lần setRooms thứ 2, lần này giữ nguyên state cũ.
-        decryptRoomMessage({ content, iv, tag, encryptedKeys, scheme, senderDeviceId, epoch }, targetRoom._id)
+        decryptRoomMessage({ _id: messageId, content, iv, tag, encryptedKeys, scheme, senderDeviceId, epoch, isEdited: true }, targetRoom._id)
           .then(decryptedText => {
             setRooms(cur => cur.map(r => r.lastMessage?._id === messageId
               ? { ...r, lastMessage: { ...r.lastMessage, content: decryptedText, isEdited, iv, tag, encryptedKeys, scheme, senderDeviceId, epoch } }

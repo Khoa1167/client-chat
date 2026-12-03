@@ -18,9 +18,12 @@ import useElementVisibility from '../../hooks/useElementVisibility';
 import { URL_REGEX } from '../../utils/mediaGalleryFilter';
 import { isOnDeviceEnabled, transcribeOnDevice } from '../../utils/onDeviceTranscriber';
 import {
-  attachmentPointer, getDecryptedAttachmentBlob, saveDecryptedBlob, attachmentFileName,
+  attachmentPointer, getDecryptedAttachmentBlob, saveDecryptedBlob, attachmentFileName, downloadBlob,
 } from '../../utils/attachmentDecrypt';
 
+
+// Chiều cao ước lượng của menu thao tác tin nhắn (px), dùng để chọn mở lên hay xuống.
+const ACTION_MENU_HEIGHT = 200;
 
 // Tải ciphertext R2 qua URL ngắn hạn, giải mã và bỏ padding/nén hoàn toàn ở client.
 function useDecryptedBlob(message, shouldLoad) {
@@ -51,7 +54,9 @@ function useDecryptedBlob(message, shouldLoad) {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [shouldLoad, user?._id, message]);
+    // Chỉ giải mã lại khi đổi tin/khóa/pointer — reaction hay đổi trạng thái khác không làm nháy ảnh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldLoad, user?._id, message._id, message.__key, message.decryptedText]);
 
   return { blobUrl, blob, failed };
 }
@@ -195,11 +200,15 @@ function EncryptedFileLink({ message, className, title, children }) {
     const newTab = window.open('', '_blank');
 
     try {
-      const { blob: plainBlob } = await getDecryptedAttachmentBlob(message, user._id);
-      const blobUrl = URL.createObjectURL(plainBlob);
-      if (newTab) {
-        newTab.location.href = blobUrl;
+      const { blob: plainBlob, fileName } = await getDecryptedAttachmentBlob(message, user._id);
+      // Loại không xem trực tiếp được, hoặc không mở được tab mới, thì tải xuống.
+      if (!newTab || plainBlob.type === 'application/octet-stream') {
+        newTab?.close();
+        downloadBlob(plainBlob, fileName);
+        return;
       }
+      const blobUrl = URL.createObjectURL(plainBlob);
+      newTab.location.href = blobUrl;
       // Thu hồi sau 1 phút — đủ thời gian trình duyệt mở/tải xong tab mới trước khi giải phóng.
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     } catch (err) {
@@ -245,6 +254,7 @@ function MessageItem({ message, onReact, onReply, isDM, seenAt, onForwardClick, 
   );
 
   const [showActions, setShowActions] = useState(false);
+  const [menuUp, setMenuUp] = useState(true);
   const [showReportModal, setShowReportModal] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
@@ -281,12 +291,8 @@ function MessageItem({ message, onReact, onReply, isDM, seenAt, onForwardClick, 
   };
 
   const handleSaveEdit = () => {
-    if (!editValue.trim()) return;
-    if (onEdit) {
-      onEdit(message._id, editValue);
-    } else {
-      emit('message:edit', { messageId: message._id, newContent: editValue });
-    }
+    if (!editValue.trim() || !onEdit) return;
+    onEdit(message._id, editValue);
     setIsEditing(false);
   };
 
@@ -326,8 +332,12 @@ function MessageItem({ message, onReact, onReply, isDM, seenAt, onForwardClick, 
     // Không có hoặc không đọc được phiếu của chính mình.
   }
 
+  // Mở menu lên trên nếu đủ chỗ trong khung chat, không thì mở xuống (tin sát đầu khung bị cắt menu).
   const handleToggleActions = (e) => {
     e.stopPropagation();
+    const buttonTop = e.currentTarget.getBoundingClientRect().top;
+    const listTop = e.currentTarget.closest('.overflow-y-auto')?.getBoundingClientRect().top ?? 0;
+    setMenuUp(buttonTop - listTop > ACTION_MENU_HEIGHT);
     setShowActions(prev => !prev);
   };
 
@@ -653,7 +663,7 @@ function MessageItem({ message, onReact, onReply, isDM, seenAt, onForwardClick, 
             Reply
           </Button>
 
-          <div className="dropdown dropdown-top">
+          <div className={`dropdown ${menuUp ? 'dropdown-top' : 'dropdown-bottom'}`}>
             <Button
               tabIndex={0}
               onClick={handleToggleActions}

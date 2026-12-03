@@ -31,6 +31,27 @@ export const SocketProvider = ({ children }) => {
     });
   }, [user?._id]);
 
+  // Cảnh báo khi khóa thiết bị của một liên hệ đổi hoặc có thiết bị mới (xem crypto/keyPinning.js).
+  useEffect(() => {
+    if (!user?._id) return undefined;
+    const shown = new Set();
+    const onIdentityChanged = ({ detail }) => {
+      const key = `${detail.userId}:${detail.kind}`;
+      if (shown.has(key)) return;
+      shown.add(key);
+      const isMe = detail.userId === String(user._id);
+      if (detail.kind === 'changed-blocked') {
+        toast.error('Khóa bảo mật của một liên hệ đã xác minh vừa thay đổi. Tin nhắn từ thiết bị đó bị chặn cho tới khi bạn xác minh lại Mã an toàn.');
+      } else if (detail.kind === 'changed') {
+        toast.error('Khóa bảo mật của một liên hệ vừa thay đổi. Hãy kiểm tra lại Mã an toàn với người đó.');
+      } else {
+        toast.success(isMe ? 'Tài khoản của bạn vừa có thiết bị mới tham gia trò chuyện.' : 'Một liên hệ vừa dùng thiết bị mới.');
+      }
+    };
+    window.addEventListener('e2ee:identity-changed', onIdentityChanged);
+    return () => window.removeEventListener('e2ee:identity-changed', onIdentityChanged);
+  }, [user?._id]);
+
   useEffect(() => {
     if (!socket) {
       debugLog('⚡ Socket: Không thể khởi tạo do chưa đăng nhập');
@@ -42,6 +63,7 @@ export const SocketProvider = ({ children }) => {
     let timer;
 
     let mailboxPulling = false;
+    let mailboxRun = 0;
     let stopped = false;
     let flushing = false;
     let needsFlush = false;
@@ -135,7 +157,7 @@ export const SocketProvider = ({ children }) => {
     const onDisconnect = (reason) => {
       debugLog('⚡ Socket: Mất kết nối:', reason);
       setIsConnected(false);
-      mailboxPulling = false;
+      mailboxRun += 1;
     };
 
     // 'reconnect' (socket.io Manager) chỉ bắn sau khi đã mất kết nối, không bắn lần connect đầu.
@@ -156,11 +178,12 @@ export const SocketProvider = ({ children }) => {
         if (event === 'message:new' && roomId && payload?._id) {
           await cacheMessages(user._id, roomId, [payload]);
         } else if (event === 'message:edited' && roomId) {
-          await updateCachedMessage(user._id, roomId, payload.messageId, payload);
+          // rawContent: null buộc giải mã lại bản mã mới khi mở phòng.
+          await updateCachedMessage(user._id, roomId, payload.messageId, { ...payload, rawContent: null });
         } else if (event === 'message:reacted' && roomId) {
           await updateCachedMessage(user._id, roomId, payload.messageId, { reactions: payload.reactions });
         } else if (event === 'poll:voted' && roomId) {
-          await updateCachedMessage(user._id, roomId, payload.messageId, { pollVotes: payload.pollVotes });
+          await updateCachedMessage(user._id, roomId, payload.messageId, { pollVotes: payload.pollVotes, rawContent: null });
         } else if (event === 'message:deleted' && roomId) {
           await updateCachedMessage(user._id, roomId, payload.messageId, { isDeleted: true, content: 'Tin nhắn đã bị thu hồi', iv: null, tag: null });
         }
@@ -171,9 +194,11 @@ export const SocketProvider = ({ children }) => {
       }
     };
 
+    // Mỗi lần kết nối là một lượt pull; lượt cũ tự dừng và lượt mới chạy sau khi nó kết thúc.
     const pullMailbox = async () => {
       if (mailboxPulling) return;
       mailboxPulling = true;
+      const run = mailboxRun;
       try {
         let cursor = null;
         do {
@@ -184,14 +209,19 @@ export const SocketProvider = ({ children }) => {
           for (const entry of page.entries || []) await onMailboxEvent(entry);
           cursor = page.nextCursor;
           if (!page.hasMore) break;
-        } while (!stopped && cursor);
+        } while (!stopped && cursor && run === mailboxRun);
       } finally {
         mailboxPulling = false;
+        if (run !== mailboxRun && socket.connected && !stopped) void pullMailbox();
       }
     };
 
+    // Admin khóa tài khoản — server ngắt socket ngay sau sự kiện này.
+    const onAccountBanned = () => { window.location.href = '/login?banned=1'; };
+
     socket.on('connect', onConnect);
     socket.on('connect_error', onConnectError);
+    socket.on('account:banned', onAccountBanned);
     socket.on('disconnect', onDisconnect);
     socket.io.on('reconnect', onReconnect);
     socket.io.on('reconnect_failed', onReconnectFailed);
@@ -234,6 +264,7 @@ export const SocketProvider = ({ children }) => {
       socket.off('message:new', onNewMessage);
       socket.off('connect', onConnect);
       socket.off('connect_error', onConnectError);
+      socket.off('account:banned', onAccountBanned);
       socket.off('disconnect', onDisconnect);
       socket.io.off('reconnect', onReconnect);
       socket.io.off('reconnect_failed', onReconnectFailed);

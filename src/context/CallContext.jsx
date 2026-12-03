@@ -283,27 +283,32 @@ export function CallProvider({ children }) {
   }, [emit, stopScreenShare]);
 
   useEffect(() => {
+    // Chỉ nhận tín hiệu từ đúng người đang gọi với mình; người thứ ba không chen/kết thúc được cuộc gọi.
+    const fromPartner = (id) => id != null && id.toString() === targetUserIdRef.current?.toString();
     const offCallRequest = on('call:request', ({ caller, signalData, type }) => {
+      if (callState !== 'idle') return;
       setCallState('ringing-in');
       setCallType(type);
       setCallerInfo({ ...caller, signalData });
       targetUserIdRef.current = caller._id;
     });
-    const offCallAccept = on('call:accept', async ({ signalData }) => {
+    const offCallAccept = on('call:accept', async ({ receiverId, signalData }) => {
       const pc = pcRef.current;
-      if (!pc) return;
+      if (!pc || !fromPartner(receiverId)) return;
       await pc.setRemoteDescription(new RTCSessionDescription(signalData));
       await flushPendingIce(pc);
       setCallState('active');
     });
-    const offCallReject = on('call:reject', () => {
+    const offCallReject = on('call:reject', ({ receiverId }) => {
+      if (!fromPartner(receiverId)) return;
       toast.error('Người dùng bận hoặc đã từ chối cuộc gọi.');
       cleanupCall();
     });
     const offCallResolved = on('call:resolved', ({ callerId }) => {
       if (callState === 'ringing-in' && callerInfo?._id?.toString() === callerId?.toString()) cleanupCall();
     });
-    const offCallIceCandidate = on('call:ice-candidate', async ({ candidate }) => {
+    const offCallIceCandidate = on('call:ice-candidate', async ({ senderId, candidate }) => {
+      if (!fromPartner(senderId)) return;
       const pc = pcRef.current;
       if (!pc) {
         pendingIceRef.current.push(candidate);
@@ -328,13 +333,17 @@ export function CallProvider({ children }) {
         console.error('Lỗi khi nạp ICE Candidate:', error);
       }
     });
-    const offCallEnd = on('call:end', cleanupCall);
+    const offCallEnd = on('call:end', ({ senderId }) => { if (fromPartner(senderId)) cleanupCall(); });
     const offScreenShare = on('call:screen-share', ({ senderId, sharing }) => {
-      if (senderId?.toString() !== targetUserIdRef.current?.toString()) return;
+      if (!fromPartner(senderId)) return;
       setIsRemoteScreenSharing(sharing === true);
     });
     const offCallFailed = on('call:failed', ({ reason }) => {
-      const messages = { offline: 'Người dùng hiện đang ngoại tuyến.', ai_not_allowed: 'Trợ lý chưa được phép thực hiện cuộc gọi này.' };
+      const messages = {
+        offline: 'Người dùng hiện đang ngoại tuyến.',
+        busy: 'Người dùng đang trong một cuộc gọi khác.',
+        ai_not_allowed: 'Trợ lý chưa được phép thực hiện cuộc gọi này.',
+      };
       toast.error(messages[reason] ?? 'Cuộc gọi thất bại.');
       cleanupCall();
     });

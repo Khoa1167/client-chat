@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import {
   getDeviceId,
-  generateSenderKey, wrapSenderKeyForDevices,
-  encryptWithSenderKey, storeSenderKey, getSenderKey,
+  generateSenderKey, buildSignedDistribution,
+  storeSenderKey, getSenderKey,
   encryptTextWithKey, encryptFileWithKey,
 } from '../../crypto';
 import { distributeSenderKey, getRoomDevices, uploadEncryptedAttachment } from '../../api/rooms.api';
@@ -42,8 +42,7 @@ function createRoomEncryption(userId) {
     if (allowDeferredDistribution) await storeSenderKey(roomToUse._id, devId, epoch, senderKey);
     try {
       const allDevicePublicKeys = await fetchRoomDevicePublicKeys(roomToUse);
-      const encryptedKeys = await wrapSenderKeyForDevices(senderKey, allDevicePublicKeys);
-      await distributeSenderKey(roomToUse._id, { epoch, senderDeviceId: devId, encryptedKeys });
+      await distributeSenderKey(roomToUse._id, await buildSignedDistribution(roomToUse._id, epoch, senderKey, allDevicePublicKeys));
     } catch (err) {
       if (!allowDeferredDistribution) throw err;
     }
@@ -51,16 +50,16 @@ function createRoomEncryption(userId) {
     return { senderKey, epoch };
   };
 
-  // Mã hóa nội dung cho mọi phòng bằng Sender Key đã phân phối theo epoch.
-  const encryptForRoom = async (roomToUse, text, epochOverride, allowDeferredDistribution = false) => {
+  // Mã hóa nội dung bằng Sender Key của epoch; aad (messageAad.*) gắn bản mã với tin nhắn/phiếu bầu cụ thể.
+  const encryptForRoom = async (roomToUse, text, { aad, epochOverride, allowDeferredDistribution = false } = {}) => {
     const { senderKey, epoch } = await getOrCreateOutboundSenderKey(roomToUse, epochOverride, allowDeferredDistribution);
-    const enc = await encryptWithSenderKey(text, senderKey);
+    const enc = await encryptTextWithKey(text, senderKey, aad);
     return { content: enc.content, iv: enc.iv, tag: enc.tag, encryptedKeys: {}, scheme: 'sender-key', senderDeviceId: getDeviceId(), epoch };
   };
 
   // Nén có điều kiện → padding → AES-GCM trước khi upload trực tiếp R2. Pointer attachment
   // (id, IV, tên/MIME) tiếp tục được mã hóa trong message nên backend không đọc được metadata đó.
-  const encryptFileForRoom = async (roomToUse, arrayBuffer, type, { fileName = '', mimeType = '' } = {}, epochOverride) => {
+  const encryptFileForRoom = async (roomToUse, arrayBuffer, type, { fileName = '', mimeType = '', aad } = {}, epochOverride) => {
     const out = await getOrCreateOutboundSenderKey(roomToUse, epochOverride);
     const aesKey = out.senderKey;
 
@@ -73,7 +72,7 @@ function createRoomEncryption(userId) {
     });
     const attachmentId = await uploadEncryptedAttachment(roomToUse._id, type, ciphertext);
     if (userId) await saveAttachmentCiphertext(userId, roomToUse._id, attachmentId, ciphertext).catch(() => {});
-    const enc = await encryptTextWithKey(JSON.stringify({ attachmentId, iv: fileIv, name: fileName, mimeType: resolvedMimeType }), aesKey);
+    const enc = await encryptTextWithKey(JSON.stringify({ attachmentId, iv: fileIv, name: fileName, mimeType: resolvedMimeType }), aesKey, aad);
 
     return { content: enc.content, iv: enc.iv, tag: enc.tag, encryptedKeys: {}, scheme: 'sender-key', senderDeviceId: getDeviceId(), epoch: out.epoch, attachmentId };
   };
@@ -84,8 +83,7 @@ function createRoomEncryption(userId) {
     const cached = await getSenderKey(roomId, devId, epoch);
     if (!cached) return;
     try {
-      const encryptedKeys = await wrapSenderKeyForDevices(cached, devicePublicKeys);
-      await distributeSenderKey(roomId, { epoch, senderDeviceId: devId, encryptedKeys });
+      await distributeSenderKey(roomId, await buildSignedDistribution(roomId, epoch, cached, devicePublicKeys));
     } catch (err) {
       console.error('[E2EE] Sender Key redistribution error:', err);
     }
@@ -106,9 +104,9 @@ export default function useRoomEncryption(userId) {
 }
 
 export async function distributeOutboxSenderKey(roomId, senderDeviceId, epoch) {
+  if (senderDeviceId !== getDeviceId()) throw new Error('Tin nhắn chờ thuộc thiết bị khác');
   const key = await getSenderKey(roomId, senderDeviceId, epoch);
   if (!key) throw new Error('Không còn Sender Key để gửi tin nhắn chờ');
   const devices = await getRoomDevices(roomId);
-  const encryptedKeys = await wrapSenderKeyForDevices(key, devices);
-  await distributeSenderKey(roomId, { epoch, senderDeviceId, encryptedKeys });
+  await distributeSenderKey(roomId, await buildSignedDistribution(roomId, epoch, key, devices));
 }

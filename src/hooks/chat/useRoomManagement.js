@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  getDeviceId, getPrivateKey, unwrapSenderKey, storeSenderKey,
-} from '../../crypto';
+import { getDeviceId, unwrapVerifiedDistribution } from '../../crypto';
 import {
   rotateSenderKey, leaveRoom, deleteRoom, kickMember, promoteAdmin, demoteAdmin, transferOwnership,
   grantPermission, revokePermission,
@@ -64,14 +62,9 @@ export default function useRoomManagement(room, user, { emit, on, isConnected },
     // Nhận Sender Key mới được phân phối cho thiết bị của mình (nhóm)
     const offSenderKeyNew = on('sender_key:new', async (dist) => {
       if (dist.room?.toString() !== room._id?.toString()) return;
-      const devId = getDeviceId();
-      const wrapped = dist.encryptedKeys?.[devId];
-      if (!wrapped) return;
+      if (!dist.encryptedKeys?.[getDeviceId()]) return;
       try {
-        const privateKey = await getPrivateKey(devId);
-        if (!privateKey) return;
-        const senderKey = await unwrapSenderKey(wrapped, privateKey);
-        await storeSenderKey(room._id, dist.senderDeviceId, dist.epoch, senderKey);
+        await unwrapVerifiedDistribution(room._id, dist);
       } catch (err) {
         console.error('[E2EE] Sender Key distribution error:', err);
       }

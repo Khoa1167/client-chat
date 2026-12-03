@@ -14,6 +14,8 @@ import { listUsers, banUser, unbanUser } from '../api/admin.api';
 import { getReports, resolveReport } from '../api/report.api';
 import { useAuth } from '../context/AuthContext';
 import PostReportsPanel from '../components/Posts/PostReportsPanel';
+import AdminStats from '../components/Admin/AdminStats';
+import AdminRooms from '../components/Admin/AdminRooms';
 
 const REASON_LABELS = {
   spam: 'Spam / Tin nhắn rác',
@@ -30,9 +32,11 @@ const STATUS_META = {
 };
 
 const VIEW_TABS = [
+  { key: 'stats', label: 'Thống kê' },
   { key: 'post-reports', label: 'Báo cáo bài viết' },
   { key: 'reports', label: 'Báo cáo vi phạm' },
   { key: 'users',   label: 'Người dùng' },
+  { key: 'rooms',   label: 'Phòng công khai' },
 ];
 
 const TABS = [
@@ -237,7 +241,7 @@ export default function AdminPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [showProfile, setShowProfile] = useState(false);
-  const [view, setView] = useState('reports');
+  const [view, setView] = useState('stats');
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('all');
@@ -302,6 +306,8 @@ export default function AdminPage() {
           <Tabs active={view} onChange={setView} tabs={VIEW_TABS} />
         </div>
 
+        {view === 'stats' && <AdminStats />}
+        {view === 'rooms' && <AdminRooms />}
         {view === 'post-reports' && <PostReportsPanel />}
         {view === 'users' && (
           <div className="p-6">

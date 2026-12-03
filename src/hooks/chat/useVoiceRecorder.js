@@ -12,15 +12,29 @@ export default function useVoiceRecorder({ onSend, replyTo, ttlSeconds, onError 
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const timerRef = useRef(null);
+  const mountedRef = useRef(true);
 
-  // Dọn bộ đếm khi unmount (vd chuyển phòng giữa lúc đang ghi âm)
+  // Unmount giữa lúc ghi âm (vd chuyển phòng): bỏ bản ghi và tắt mic.
   useEffect(() => {
-    return () => clearInterval(timerRef.current);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearInterval(timerRef.current);
+      const recorder = mediaRecorderRef.current;
+      if (!recorder) return;
+      recorder.onstop = null;
+      if (recorder.state !== 'inactive') recorder.stop();
+      recorder.stream.getTracks().forEach(track => track.stop());
+    };
   }, []);
 
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       audioChunksRef.current = [];
 
       const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']

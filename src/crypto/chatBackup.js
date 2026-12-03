@@ -3,6 +3,7 @@ import { arrayBufferToBase64, base64ToArrayBuffer } from './base64';
 const MAGIC = 'CHATAPP_BACKUP';
 const VERSION = 1;
 const PBKDF2_ITERATIONS = 210000;
+const MAX_PBKDF2_ITERATIONS = 2000000;
 
 async function deriveBackupKey(passphrase, saltBuffer, iterations) {
   const keyMaterial = await window.crypto.subtle.importKey(
@@ -45,7 +46,12 @@ export async function decryptBackupFile(envelope, passphrase) {
   const salt = base64ToArrayBuffer(envelope.salt);
   const iv = base64ToArrayBuffer(envelope.iv);
   const ciphertext = base64ToArrayBuffer(envelope.ciphertext);
-  const key = await deriveBackupKey(passphrase, salt, envelope.iterations || PBKDF2_ITERATIONS);
+  // Số vòng lấy từ tệp: chặn giá trị quá thấp/quá cao (tệp giả có thể làm treo trình duyệt).
+  const iterations = envelope.iterations ?? PBKDF2_ITERATIONS;
+  if (!Number.isInteger(iterations) || iterations < PBKDF2_ITERATIONS || iterations > MAX_PBKDF2_ITERATIONS) {
+    throw new Error('Không phải tệp sao lưu hợp lệ');
+  }
+  const key = await deriveBackupKey(passphrase, salt, iterations);
 
   let plaintext;
   try {

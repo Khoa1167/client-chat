@@ -14,6 +14,9 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
   const dragStartRef = useRef({ x: 0, y: 0 });
   const elementStartRef = useRef({ x: 0, y: 0 });
   const hasMovedRef = useRef(false);
+  const detachRef = useRef(null);
+  // Unmount giữa lúc kéo thì gỡ listener đã gắn vào document.
+  useEffect(() => () => detachRef.current?.(), []);
   // Thu nhỏ: về góc dưới phải. Mở rộng: dời lên/trái cho khung nằm trọn màn hình, không tràn xuống dưới.
   useEffect(() => {
     const timer = setTimeout(() => setPosition((prev) => (isMinimized
@@ -48,8 +51,7 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
   const handleMouseUp = () => {
     isDraggingRef.current = false;
     if (!hasMovedRef.current) onClick?.();
-    document.removeEventListener('mousemove', handleMouseMove);
-    document.removeEventListener('mouseup', handleMouseUp);
+    detachRef.current?.();
   };
 
   const handleMouseDown = (e) => {
@@ -60,6 +62,11 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
     elementStartRef.current = { x: position.x, y: position.y };
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);
+    detachRef.current = () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      detachRef.current = null;
+    };
   };
 
   const handleTouchMove = (e) => {
@@ -75,8 +82,7 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
   const handleTouchEnd = () => {
     isDraggingRef.current = false;
     if (!hasMovedRef.current) onClick?.();
-    document.removeEventListener('touchmove', handleTouchMove);
-    document.removeEventListener('touchend', handleTouchEnd);
+    detachRef.current?.();
   };
 
   const handleTouchStart = (e) => {
@@ -88,6 +94,11 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
     elementStartRef.current = { x: position.x, y: position.y };
     document.addEventListener('touchmove', handleTouchMove, { passive: false });
     document.addEventListener('touchend', handleTouchEnd);
+    detachRef.current = () => {
+      document.removeEventListener('touchmove', handleTouchMove);
+      document.removeEventListener('touchend', handleTouchEnd);
+      detachRef.current = null;
+    };
   };
 
   return { position, setPosition, handleMouseDown, handleTouchStart };

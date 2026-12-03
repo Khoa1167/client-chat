@@ -31,6 +31,8 @@ import {
 } from '../api/auth.api';
 import { getDeviceId } from '../crypto';
 import { isOnDeviceEnabled, setOnDeviceEnabled } from '../utils/onDeviceTranscriber';
+import { isLinkPreviewEnabled, setLinkPreviewEnabled } from '../utils/fetchLinkPreview';
+import { Capacitor } from '@capacitor/core';
 import useTimedMessage from '../hooks/useTimedMessage';
 import useImageUpload from '../hooks/useImageUpload';
 import { getBlockedUsers, unblockUser } from '../api/friends.api';
@@ -383,6 +385,7 @@ export default function SettingsPage() {
   // Riêng trình duyệt này (localStorage, không đồng bộ server) — bật/tắt phiên âm giọng nói
   // on-device cho voice note (xem client/src/utils/onDeviceTranscriber.js, MessageItem.jsx).
   const [onDeviceOn, setOnDeviceOn] = useState(isOnDeviceEnabled);
+  const [linkPreviewOn, setLinkPreviewOn] = useState(isLinkPreviewEnabled);
   const [pushEnabled, setPushEnabled] = useState(() => isPushNotificationsEnabled(user?._id));
   const [pushLoading, setPushLoading] = useState(false);
 
@@ -1006,6 +1009,27 @@ export default function SettingsPage() {
                     }}
                   />
                 </label>
+                {Capacitor.isNativePlatform() && (
+                  <label className="mt-3 flex items-center justify-between gap-3 text-xs cursor-pointer bg-base-100 rounded-xl px-3 py-2.5 border border-base-300">
+                    <span className="flex-1 min-w-0">
+                      <span className="font-semibold">Xem trước liên kết</span>
+                      <br />
+                      <span className="text-base-content/50">
+                        Tự tải tiêu đề và ảnh của liên kết trong tin nhắn. Trang web đó sẽ biết địa chỉ IP
+                        và thời điểm bạn xem tin nhắn. Chỉ áp dụng cho thiết bị này.
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      className="toggle toggle-primary flex-shrink-0"
+                      checked={linkPreviewOn}
+                      onChange={e => {
+                        setLinkPreviewOn(e.target.checked);
+                        setLinkPreviewEnabled(e.target.checked);
+                      }}
+                    />
+                  </label>
+                )}
                 <BackupRestoreSection />
               </div>
             )}

@@ -1,5 +1,11 @@
 import { Capacitor } from '@capacitor/core';
 import { extractOgTags } from './ogTagExtractor';
+import { safeGet, safeSet } from './safeStorage';
+
+// Xem trước liên kết khiến máy người nhận tự tải trang của người gửi (lộ IP/thời điểm đọc) nên mặc định tắt.
+const PREVIEW_SETTING_KEY = 'linkPreviewEnabled';
+export const isLinkPreviewEnabled = () => safeGet(localStorage, PREVIEW_SETTING_KEY) === '1';
+export const setLinkPreviewEnabled = (enabled) => safeSet(localStorage, PREVIEW_SETTING_KEY, enabled ? '1' : '0');
 
 // ponytail: chỉ chạy trên Android — web bị CORS chặn, không có server proxy
 const previewCache = new Map();

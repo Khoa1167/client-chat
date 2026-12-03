@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { MessageCircleIcon } from '@hugeicons/core-free-icons';
 import Modal from '../common/Modal';
@@ -15,6 +15,11 @@ export default function RoomSettingsModal({ room, roomName, roomAvatar, roomIsPr
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState(roomAvatar || '');
   const [saving, setSaving] = useState(false);
+
+  // Thu hồi object URL ảnh xem trước cũ khi chọn ảnh khác hoặc đóng modal.
+  useEffect(() => () => {
+    if (avatarPreview.startsWith('blob:')) URL.revokeObjectURL(avatarPreview);
+  }, [avatarPreview]);
 
   const handleSelectAvatar = (e) => {
     const file = e.target.files[0];

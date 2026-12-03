@@ -25,6 +25,7 @@ async function listenNative(onPartial, controls) {
   }
   let last = '';
   const handles = [];
+  let maxDurationTimer;
   try {
     return await new Promise((resolve, reject) => {
       const finish = () => (last ? resolve(last) : reject(NO_SPEECH()));
@@ -37,17 +38,25 @@ async function listenNative(onPartial, controls) {
         }));
         handles.push(await SpeechRecognition.addListener('listeningState', ({ status }) => { if (status === 'stopped') finish(); }));
         await SpeechRecognition.start({ language: 'vi-VN', maxResults: 1, popup: false, partialResults: true });
-        setTimeout(stopListening, MAX_COMMAND_SECONDS * 1000);
+        maxDurationTimer = setTimeout(stopListening, MAX_COMMAND_SECONDS * 1000);
       })().catch(reject);
     });
   } finally {
+    clearTimeout(maxDurationTimer);
     handles.forEach((handle) => handle.remove());
   }
 }
 
 // Ghi âm bằng MediaRecorder; VAD đọc mức âm từ AnalyserNode để tự dừng.
 async function recordCommand(onLevel, controls) {
+  // Hủy (vd unmount) trong lúc chờ quyền micro thì nhả mic ngay khi có stream.
+  let cancelledEarly = false;
+  controls.current = { stop: () => { cancelledEarly = true; }, cancel: () => { cancelledEarly = true; } };
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  if (cancelledEarly) {
+    stream.getTracks().forEach((track) => track.stop());
+    throw CANCELLED();
+  }
   const audioContext = new (window.AudioContext || window.webkitAudioContext)();
   const analyser = audioContext.createAnalyser();
   audioContext.createMediaStreamSource(stream).connect(analyser);

@@ -1,12 +1,22 @@
-import { useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import useDraggableWidget from '../../hooks/useDraggableWidget';
 import useAudioLevel from '../../hooks/useAudioLevel';
 import CallControls from './CallControls';
 
-function VideoTile({ stream, muted, label, avatar, isScreenSharing }) {
-  const videoRef = useRef(null);
-  useEffect(() => {
-    if (videoRef.current && stream) videoRef.current.srcObject = stream;
+// Phát âm thanh của 1 người, luôn render (kể cả khi tắt camera hoặc thu nhỏ cửa sổ).
+function RemoteAudio({ stream }) {
+  const audioRef = useCallback((el) => {
+    if (!el || !stream) return;
+    el.srcObject = stream;
+    el.play()?.catch?.(() => {});
+  }, [stream]);
+  return <audio ref={audioRef} autoPlay />;
+}
+
+// Ô hình ảnh của 1 người; âm thanh phát qua RemoteAudio nên video luôn tắt tiếng.
+function VideoTile({ stream, label, avatar, isScreenSharing }) {
+  const videoRef = useCallback((el) => {
+    if (el && stream) el.srcObject = stream;
   }, [stream]);
 
   const hasVideo = stream?.getVideoTracks().some(t => t.enabled) ?? false;
@@ -19,7 +29,7 @@ function VideoTile({ stream, muted, label, avatar, isScreenSharing }) {
           ref={videoRef}
           autoPlay
           playsInline
-          muted={muted}
+          muted
           className={`w-full h-full ${isScreenSharing ? 'object-contain' : 'object-cover'}`}
         />
       ) : (
@@ -74,6 +84,7 @@ export default function GroupCallModal({
         style={{ left: position.x, top: position.y }}
         className="fixed z-50 select-none cursor-move w-40 rounded-xl border-2 border-primary bg-neutral shadow-2xl px-3 py-2 flex items-center justify-between gap-2"
       >
+        {participantList.map(p => <RemoteAudio key={p.userId} stream={p.stream} />)}
         <span className="text-xs font-semibold truncate">Gọi nhóm ({participantList.length + 1})</span>
         <div className="flex gap-1 shrink-0">
           <button onClick={() => setIsMinimized(false)} className="btn btn-circle btn-xs bg-black/40 border-none text-white" title="Phóng to">
@@ -109,7 +120,8 @@ export default function GroupCallModal({
         </button>
 
         <div className={`flex-1 grid ${gridCols} gap-2 p-4 pt-16 auto-rows-fr overflow-auto`}>
-          <VideoTile stream={localStream} muted label="Bạn" avatar={localUser?.avatar} />
+          {participantList.map(p => <RemoteAudio key={p.userId} stream={p.stream} />)}
+          <VideoTile stream={localStream} label="Bạn" avatar={localUser?.avatar} />
           {participantList.map(p => (
             <VideoTile
               key={p.userId}

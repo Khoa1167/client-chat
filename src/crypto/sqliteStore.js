@@ -1,43 +1,23 @@
 import { CapacitorSQLite } from '@capacitor-community/sqlite';
-import { Preferences } from '@capacitor/preferences';
 
 const DB_NAME = 'chat_messages';
-const KEY_NAME = 'sqlite_encryption_key';
 const cacheId = (userId, roomId, messageId) => `${userId}:${roomId}:${messageId}`;
 let databasePromise;
 
-let encryptionKeyPromise;
-const initEncryptionKey = async () => {
-  const { value } = await Preferences.get({ key: KEY_NAME });
-  if (value) return value;
-
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  const key = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  await Preferences.set({ key: KEY_NAME, value: key });
-  return key;
-};
-export const getOrCreateEncryptionKey = () => encryptionKeyPromise ??= initEncryptionKey().catch(error => { encryptionKeyPromise = undefined; throw error; });
 let secretPromise;
+// Passphrase SQLCipher chỉ nằm trong kho secret của plugin (EncryptedSharedPreferences/Keystore trên Android).
 export const ensureEncryptionSecret = () => secretPromise ??= (async () => {
-  const key = await getOrCreateEncryptionKey();
-  const secret = await CapacitorSQLite.isSecretStored();
-  if (!secret.result) await CapacitorSQLite.setEncryptionSecret({ passphrase: key });
-  else if (!(await CapacitorSQLite.checkEncryptionSecret({ passphrase: key })).result) {
-    throw new Error('Không thể mở bộ nhớ tin nhắn được mã hóa trên thiết bị này');
-  }
+  if ((await CapacitorSQLite.isSecretStored()).result) return;
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const passphrase = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  await CapacitorSQLite.setEncryptionSecret({ passphrase });
 })().catch(error => { secretPromise = undefined; throw error; });
 
 const openDatabase = async () => {
   await ensureEncryptionSecret();
 
-  const exists = await CapacitorSQLite.isDatabase({ database: DB_NAME });
-  await CapacitorSQLite.createConnection({
-    database: DB_NAME,
-    encrypted: true,
-    mode: exists.result ? 'secret' : 'encryption',
-    version: 1,
-  });
+  // mode 'secret': mở/tạo DB SQLCipher bằng passphrase đã lưu ('encryption' chỉ dùng để mã hóa file DB thường có sẵn).
+  await CapacitorSQLite.createConnection({ database: DB_NAME, encrypted: true, mode: 'secret', version: 1 });
   await CapacitorSQLite.open({ database: DB_NAME });
   await CapacitorSQLite.execute({
     database: DB_NAME,
@@ -54,12 +34,12 @@ const openDatabase = async () => {
         ON messages(user_id, room_id, created_at DESC, id DESC);
     `,
   });
-  return CapacitorSQLite;
 };
 
 const getDatabase = () => {
-  databasePromise ??= openDatabase().catch(error => {
+  databasePromise ??= openDatabase().catch(async error => {
     databasePromise = undefined;
+    await CapacitorSQLite.closeConnection({ database: DB_NAME }).catch(() => {});
     throw error;
   });
   return databasePromise;
@@ -68,7 +48,8 @@ const getDatabase = () => {
 const cacheableMessage = message => Object.fromEntries(Object.entries(message).filter(([key]) => key !== '__key'));
 
 export const cacheMessages = async (userId, roomId, messages) => {
-  const database = await getDatabase();
+  await getDatabase();
+  const database = CapacitorSQLite;
   const set = messages.filter(message => message?._id).map(message => ({
     statement: 'INSERT OR REPLACE INTO messages (id, user_id, room_id, created_at, message) VALUES (?, ?, ?, ?, ?)',
     values: [
@@ -83,7 +64,8 @@ export const cacheMessages = async (userId, roomId, messages) => {
 };
 
 export const getCachedMessages = async (userId, roomId) => {
-  const database = await getDatabase();
+  await getDatabase();
+  const database = CapacitorSQLite;
   const result = await database.query({
     database: DB_NAME,
     statement: 'SELECT message FROM messages WHERE user_id = ? AND room_id = ? ORDER BY created_at ASC',
@@ -93,7 +75,8 @@ export const getCachedMessages = async (userId, roomId) => {
 };
 
 export const getCachedMessagesPage = async (userId, roomId, cursor, limit = 50) => {
-  const database = await getDatabase();
+  await getDatabase();
+  const database = CapacitorSQLite;
   const pageSize = Math.min(Math.max(Number(limit) || 50, 1), 100);
   const cursorClause = cursor ? ' AND (created_at < ? OR (created_at = ? AND id < ?))' : '';
   const values = cursor
@@ -115,7 +98,8 @@ export const getCachedMessagesPage = async (userId, roomId, cursor, limit = 50) 
 };
 
 export const getAllCachedMessages = async (userId) => {
-  const database = await getDatabase();
+  await getDatabase();
+  const database = CapacitorSQLite;
   const result = await database.query({
     database: DB_NAME,
     statement: 'SELECT message FROM messages WHERE user_id = ? ORDER BY created_at ASC',
@@ -125,7 +109,8 @@ export const getAllCachedMessages = async (userId) => {
 };
 
 export const getAllCachedMessagesPage = async (userId, cursor, limit = 100) => {
-  const database = await getDatabase();
+  await getDatabase();
+  const database = CapacitorSQLite;
   const pageSize = Math.min(Math.max(Number(limit) || 100, 1), 100);
   const result = await database.query({
     database: DB_NAME,
@@ -143,7 +128,8 @@ export const getAllCachedMessagesPage = async (userId, cursor, limit = 100) => {
 export const mergeCachedMessages = async (userId, roomId, messages) => {
   const valid = messages.filter(message => message?._id);
   if (!valid.length) return;
-  const database = await getDatabase();
+  await getDatabase();
+  const database = CapacitorSQLite;
   const ids = valid.map(message => cacheId(userId, roomId, message._id));
   const existing = await database.query({
     database: DB_NAME,
@@ -164,7 +150,8 @@ export const mergeCachedMessages = async (userId, roomId, messages) => {
 };
 
 export const updateCachedMessage = async (userId, roomId, messageId, patch) => {
-  const database = await getDatabase();
+  await getDatabase();
+  const database = CapacitorSQLite;
   const id = cacheId(userId, roomId, messageId);
   const result = await database.query({
     database: DB_NAME,
@@ -182,10 +169,18 @@ export const updateCachedMessage = async (userId, roomId, messageId, patch) => {
 };
 
 export const deleteCachedMessage = async (userId, roomId, messageId) => {
-  const database = await getDatabase();
+  await getDatabase();
+  const database = CapacitorSQLite;
   await database.run({
     database: DB_NAME,
     statement: 'DELETE FROM messages WHERE id = ? AND user_id = ? AND room_id = ?',
     values: [cacheId(userId, roomId, messageId), userId, roomId],
   });
+};
+
+// Xóa toàn bộ tin nhắn đã cache của 1 tài khoản (khi đăng xuất).
+export const clearUserMessages = async (userId) => {
+  await getDatabase();
+  const database = CapacitorSQLite;
+  await database.run({ database: DB_NAME, statement: 'DELETE FROM messages WHERE user_id = ?', values: [userId] });
 };

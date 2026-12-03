@@ -1,8 +1,9 @@
-import { decryptContentWithKey } from './sessionKey';
+import { aadForMessage, decryptContentWithKey, messageAad } from './sessionKey';
 import { resolveMessageKey } from './resolveMessageKey';
 
-// Giải mã 1 tin nhắn, tự nhận diện scheme — trả cả key resolved (__key) để tái dùng cho file đính kèm/forward.
-export async function decryptIncomingMessage(roomId, msg) {
+// Giải mã 1 tin nhắn — trả cả key resolved (__key) để tái dùng cho file đính kèm/forward.
+// aad mặc định lấy từ chính tin nhắn (clientMsgId hoặc _id nếu đã sửa).
+export async function decryptIncomingMessage(roomId, msg, aad = aadForMessage(msg)) {
   if (!msg.content) return { text: '', key: null };
   try {
     const key = await resolveMessageKey(roomId, msg);
@@ -12,7 +13,7 @@ export async function decryptIncomingMessage(roomId, msg) {
         key: null,
       };
     }
-    const text = await decryptContentWithKey(msg, key);
+    const text = await decryptContentWithKey(msg, key, aad);
     return { text, key };
   } catch (err) {
     console.error('[E2EE] Decryption error:', err);
@@ -28,11 +29,11 @@ export async function decryptReplyToPreview(roomId, replyToMsg) {
   return { ...replyToMsg, content: text };
 }
 
-export async function decryptPollVotes(roomId, pollVotes) {
+export async function decryptPollVotes(roomId, pollVotes, pollId) {
   if (!pollVotes) return {};
   const entries = pollVotes instanceof Map ? [...pollVotes.entries()] : Object.entries(pollVotes);
   const decrypted = await Promise.all(entries.map(async ([voterId, vote]) => {
-    const { text } = await decryptIncomingMessage(roomId, vote);
+    const { text } = await decryptIncomingMessage(roomId, vote, messageAad.vote(pollId, voterId));
     return [voterId, text];
   }));
   return Object.fromEntries(decrypted);
@@ -45,7 +46,7 @@ export async function processDecryption(roomId, rawMessages) {
       if (m.rawContent) return m;
       const { text, key } = await decryptIncomingMessage(roomId, m);
       const replyToMsg = await decryptReplyToPreview(roomId, m.replyTo);
-      const pollVotes = m.type === 'poll' ? await decryptPollVotes(roomId, m.pollVotes) : undefined;
+      const pollVotes = m.type === 'poll' ? await decryptPollVotes(roomId, m.pollVotes, m._id) : undefined;
       // rawContent giữ ciphertext gốc — ReportModal cần hash đúng bản mã này, không phải plaintext.
       return { ...m, replyTo: replyToMsg, pollVotes, decryptedText: text, content: text, rawContent: m.content, __key: key };
     })

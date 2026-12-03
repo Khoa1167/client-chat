@@ -84,5 +84,6 @@ export default function PostComments({ post, focusId, revision = 0 }) {
     }).catch(err => { if (active) { setError(err); setFocused(null); } });
     return () => { active = false; };
   }, [post._id, focusId, revision]);
-  return <section aria-label="Bình luận" className="border-t border-base-300 p-4 sm:p-5"><CommentForm postId={post._id} onSaved={() => setRefresh(v => v + 1)} />{error && <p role="alert" className="mt-3 text-sm text-error">{errorText(error)}</p>}<CommentRows post={post} focusId={focusId} focusRow={focused?.target === focusId ? focused.root : null} focusReply={focused?.target === focusId ? focused.reply : null} refresh={refresh + revision} /></section>;
+  const current = focusId && focused?.target === focusId ? focused : null; // không có focusId: undefined === undefined không được coi là khớp
+  return <section aria-label="Bình luận" className="border-t border-base-300 p-4 sm:p-5"><CommentForm postId={post._id} onSaved={() => setRefresh(v => v + 1)} />{error && <p role="alert" className="mt-3 text-sm text-error">{errorText(error)}</p>}<CommentRows post={post} focusId={focusId} focusRow={current?.root ?? null} focusReply={current?.reply ?? null} refresh={refresh + revision} /></section>;
 }

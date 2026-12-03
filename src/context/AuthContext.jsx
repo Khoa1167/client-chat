@@ -1,8 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useEffect } from 'react';
 import { registerDevice, getMe, login as loginApi, verifyTotpLogin as verifyTotpLoginApi, verifyPasskeyLogin as verifyPasskeyLoginApi, logout as logoutApi } from '../api/auth.api';
-import { setCryptoUserId, clearUserCryptoData, getDeviceId, getE2eeKeyId, getPrivateKey, getPublicKey, generateKeyPair, storePrivateKey, storePublicKey, exportPublicKey, exportPublicKeyFromPrivateKey } from '../crypto';
+import { setCryptoUserId, clearUserCryptoData, getDeviceId, getE2eeKeyId, getPrivateKey, getPublicKey, generateKeyPair, storePrivateKey, storePublicKey, exportPublicKey, getOrCreateSigningKey } from '../crypto';
 import { clearUserAttachments } from '../storage/attachmentStore';
+import { clearUserOutbox } from '../storage/outboxStore';
+import { clearUserMessages, clearPins } from '../crypto';
 import { clearAiHistory, clearAiMemories } from '../storage/aiHistoryStore';
 import { clearBotProfile } from '../storage/botProfileStore';
 import { setAiMode } from '../utils/assistant/aiModeGate';
@@ -31,20 +33,11 @@ export const AuthProvider = ({ children }) => {
       publicKeyJWK = await exportPublicKey(keyPair.publicKey);
       await storePublicKey(e2eeKeyId, publicKeyJWK);
     } else {
-      const storedPublicKey = await getPublicKey(e2eeKeyId);
-      if (storedPublicKey) {
-        publicKeyJWK = storedPublicKey;
-      } else {
-        try {
-          publicKeyJWK = await exportPublicKeyFromPrivateKey(privateKey);
-          await storePublicKey(e2eeKeyId, publicKeyJWK);
-        } catch (err) {
-          console.warn('[E2EE] Cannot recover public key from private key:', err);
-      throw new Error('Public key thiết bị bị thiếu. Vui lòng đăng ký lại thiết bị.', { cause: err });
-        }
-      }
+      publicKeyJWK = await getPublicKey(e2eeKeyId);
+      if (!publicKeyJWK) throw new Error('Public key thiết bị bị thiếu. Vui lòng đăng ký lại thiết bị.');
     }
 
+    const { signingPublicKey } = await getOrCreateSigningKey();
     const deviceName = `${navigator.platform} (${navigator.userAgent.includes('Chrome') ? 'Chrome' : 'Browser'})`;
 
     // Gọi API đăng ký/gia hạn thiết bị với mật khẩu xác nhận
@@ -52,6 +45,7 @@ export const AuthProvider = ({ children }) => {
       deviceId,
       e2eeKeyId,
       publicKey: publicKeyJWK,
+      signingPublicKey,
       deviceName,
       currentPassword,
       remember,
@@ -121,6 +115,10 @@ export const AuthProvider = ({ children }) => {
     }
     await clearUserCryptoData().catch(() => {});
     if (user?._id) {
+      // Như Signal khi gỡ thiết bị: không để lại tin nhắn đã giải mã hay trạng thái xác minh trên máy.
+      await clearUserMessages(user._id).catch(() => {});
+      await clearUserOutbox(user._id).catch(() => {});
+      clearPins(user._id);
       await clearUserAttachments(user._id).catch(() => {});
       await clearAiHistory(user._id).catch(() => {});
       await clearAiMemories(user._id).catch(() => {});

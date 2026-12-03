@@ -7,6 +7,7 @@ import useRoomEncryption, { distributeOutboxSenderKey } from '../../hooks/chat/u
 import { getMyRooms } from '../../api/rooms.api';
 import { getPost, reportPost } from '../../api/posts.api';
 import { PostDialog, errorText, postLink, nameOf, ListStatus } from './PostShared';
+import { messageAad } from '../../crypto';
 
 export function ReportDialog({ postId, commentId, onClose }) {
   const [reason, setReason] = useState('spam');
@@ -58,7 +59,8 @@ function ShareToChat({ post }) {
       if (!current) throw new Error('Bạn không còn ở cuộc trò chuyện này.');
       let payload = messages.current.get(room._id);
       if (!payload || payload.epoch !== current.senderKeyEpoch) {
-        payload = { ...await encryptForRoom(current, postLink(post._id)), roomId: room._id, type: 'text', clientMsgId: payload?.clientMsgId || crypto.randomUUID() };
+        const clientMsgId = payload?.clientMsgId || crypto.randomUUID();
+        payload = { ...await encryptForRoom(current, postLink(post._id), { aad: messageAad.message(clientMsgId) }), roomId: room._id, type: 'text', clientMsgId };
         messages.current.set(room._id, payload);
       }
       await distributeOutboxSenderKey(room._id, payload.senderDeviceId, payload.epoch);

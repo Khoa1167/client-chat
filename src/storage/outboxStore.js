@@ -25,3 +25,8 @@ export async function updateOutboxStatus(userId, clientMsgId, status, reason, re
   await (await getEngine()).updateOutboxStatus(userId, clientMsgId, status, reason, retryCount, attemptedAt);
   changed(enqueue ? 'add' : 'update');
 }
+
+export async function clearUserOutbox(userId) {
+  await (await getEngine()).clearUserOutbox(userId);
+  changed('remove');
+}

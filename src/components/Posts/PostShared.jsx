@@ -3,12 +3,28 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { AngryIcon, CryingIcon, HandHeartIcon, InLoveIcon, LaughingIcon, SurpriseIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import { X } from '../icons';
 
 export const AUDIENCES = { public: 'Công khai', friends: 'Bạn bè', private: 'Chỉ mình tôi' };
 export const REACTIONS = { like: 'Thích', love: 'Yêu thích', care: 'Thương thương', haha: 'Haha', wow: 'Wow', sad: 'Buồn', angry: 'Phẫn nộ' };
+// Icon + màu từng cảm xúc (cùng bộ hugeicons với thả cảm xúc tin nhắn)
+export const REACTION_ICONS = {
+  like: { icon: ThumbsUpIcon, color: 'text-primary' },
+  love: { icon: InLoveIcon, color: 'text-rose-500' },
+  care: { icon: HandHeartIcon, color: 'text-pink-500' },
+  haha: { icon: LaughingIcon, color: 'text-amber-500' },
+  wow: { icon: SurpriseIcon, color: 'text-amber-500' },
+  sad: { icon: CryingIcon, color: 'text-sky-500' },
+  angry: { icon: AngryIcon, color: 'text-orange-600' },
+};
+export function ReactionIcon({ kind, size = 18 }) {
+  const item = REACTION_ICONS[kind];
+  return item ? <HugeiconsIcon icon={item.icon} size={size} strokeWidth={1.8} aria-hidden="true" /> : null;
+}
 export const errorText = error => error?.response?.data?.message || error?.message || 'Không thể hoàn tất thao tác. Hãy thử lại.';
 export const postLink = id => new URL(`/posts/${id}`, import.meta.env.VITE_PUBLIC_APP_URL || window.location.origin).href;
 export const nameOf = user => user?.nickname || user?.username || 'Người dùng';

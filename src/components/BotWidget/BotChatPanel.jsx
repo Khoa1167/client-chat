@@ -27,6 +27,8 @@ export default function BotChatPanel({
   assistantName, mode, onClose, onConsentRequired, shareAiConversationHistory, storeAiHistory, syncAiHistory, enableAiMemory, userId, voiceURI,
 }) {
   const [messages, setMessages] = useState([]);
+  const messagesRef = useRef(messages);
+  useEffect(() => { messagesRef.current = messages; });
   const [memories, setMemories] = useState([]);
   const [input, setInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -69,12 +71,14 @@ export default function BotChatPanel({
     speak(text, voiceURI, expectReply ? () => listenRef.current() : undefined);
   };
 
+  // Câu trả lời được nối vào danh sách hiện tại (không thay cả danh sách) để không xóa mất
+  // kết quả action đến cùng lúc.
   const requestReply = async (history, voiceInitiated = false) => {
-    setMessages(history);
+    const append = (message) => setMessages((current) => [...current, message]);
     if (mode === 'private') {
       // ponytail: chưa có model local (Phần 6) nên chế độ Riêng tư chưa trả lời được câu hỏi tự do.
       const reply = 'Chế độ Riêng tư: mình chưa trả lời được câu hỏi tự do. Bạn có thể chuyển sang Hybrid trong Cài đặt.';
-      setMessages([...history, createMessage('assistant', reply)]);
+      append(createMessage('assistant', reply));
       speakIf(voiceInitiated, reply);
       return;
     }
@@ -83,10 +87,10 @@ export default function BotChatPanel({
       const reply = await generate(
         history, shareAiConversationHistory, memories.slice(-20).map((memory) => memory.content), assistantName,
       );
-      setMessages([...history, createMessage('assistant', reply)]);
+      append(createMessage('assistant', reply));
       speakIf(voiceInitiated, reply);
     } catch {
-      setMessages([...history, createMessage('assistant', 'Xin lỗi, mình gặp lỗi khi trả lời.', { failed: true })]);
+      append(createMessage('assistant', 'Xin lỗi, mình gặp lỗi khi trả lời.', { failed: true }));
     } finally {
       setIsGenerating(false);
     }
@@ -115,7 +119,10 @@ export default function BotChatPanel({
       });
       return;
     }
-    await requestReply([...messages, userMessage], voiceInitiated);
+    // messagesRef: bản mới nhất, không phải bản trong closure có thể đã cũ (luồng giọng nói chờ tới 15 giây).
+    const history = [...messagesRef.current, userMessage];
+    setMessages((current) => [...current, userMessage]);
+    await requestReply(history, voiceInitiated);
   };
 
   const handleSend = async () => {
@@ -151,7 +158,10 @@ export default function BotChatPanel({
   const handleRetry = async () => {
     if (isGenerating) return;
     const lastUserIndex = messages.findLastIndex((message) => message.role === 'user');
-    if (lastUserIndex >= 0) await requestReply(messages.slice(0, lastUserIndex + 1));
+    if (lastUserIndex < 0) return;
+    const history = messages.slice(0, lastUserIndex + 1);
+    setMessages(history);
+    await requestReply(history);
   };
 
   const handleCopy = async (text) => {

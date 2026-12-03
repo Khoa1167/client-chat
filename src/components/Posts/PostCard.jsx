@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { deletePost, setPostState, postMediaUrl } from '../../api/posts.api';
@@ -37,6 +37,8 @@ export default function PostCard({ post, onChanged, onRemoved, onCreated, detail
   const [comments, setComments] = useState(detail || Boolean(focusId));
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
+  const menu = useRef(null);
+  const pick = action => () => { menu.current?.removeAttribute('open'); action(); }; // chọn xong thì đóng menu ⋮
   const own = post.author._id === user._id;
   const unavailable = Boolean(post.originalId && !post.original);
   const updateState = async field => {
@@ -56,9 +58,9 @@ export default function PostCard({ post, onChanged, onRemoved, onCreated, detail
     finally { setBusy(false); }
   };
   const reactionCount = Object.values(post.reactions).reduce((a, b) => a + b, 0);
-  return <article className="overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-xs">
+  return <article className="rounded-2xl border border-base-300 bg-base-100 shadow-xs">
     <header className="flex items-start justify-between gap-3 p-4 sm:p-5"><div className="flex min-w-0 gap-3"><AuthorLink user={post.author}><Avatar user={post.author} /></AuthorLink><div className="min-w-0"><AuthorLink user={post.author}><span className="truncate font-semibold hover:underline">{nameOf(post.author)}</span></AuthorLink><div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-base-content/60"><Link to={`/posts/${post._id}`} className="hover:underline"><time title={new Date(post.createdAt).toLocaleString('vi-VN')}>{relativeTime(post.createdAt)}</time></Link><span aria-label={`Đối tượng xem: ${AUDIENCES[post.audience]}`}>{AUDIENCES[post.audience]}</span>{post.editedAt && <span>Đã chỉnh sửa</span>}</div></div></div>
-      <details className="dropdown dropdown-end"><summary className="btn btn-ghost btn-sm btn-circle" aria-label="Tùy chọn bài viết"><MoreVertical className="h-5 w-5" /></summary><ul className="dropdown-content menu z-10 w-56 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"><li><button disabled={busy} onClick={() => updateState('saved')}>{post.saved ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}</button></li><li><button disabled={busy} onClick={() => updateState('hidden')}>{post.hidden ? 'Hiện lại trên bảng tin' : 'Ẩn khỏi bảng tin'}</button></li>{own && <><li><button onClick={() => setDialog('edit')}>Chỉnh sửa bài viết</button></li><li><button className="text-error" onClick={() => setDialog('delete')}>Xóa bài viết</button></li></>}{!own && <li><button onClick={() => setDialog('report')}>Báo cáo bài viết</button></li>}</ul></details>
+      <details ref={menu} className="dropdown dropdown-end"><summary className="btn btn-ghost btn-sm btn-circle" aria-label="Tùy chọn bài viết"><MoreVertical className="h-5 w-5" /></summary><ul className="dropdown-content menu z-10 w-56 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"><li><button disabled={busy} onClick={pick(() => updateState('saved'))}>{post.saved ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}</button></li><li><button disabled={busy} onClick={pick(() => updateState('hidden'))}>{post.hidden ? 'Hiện lại trên bảng tin' : 'Ẩn khỏi bảng tin'}</button></li>{own && <><li><button onClick={pick(() => setDialog('edit'))}>Chỉnh sửa bài viết</button></li><li><button className="text-error" onClick={pick(() => setDialog('delete'))}>Xóa bài viết</button></li></>}{!own && <li><button onClick={pick(() => setDialog('report'))}>Báo cáo bài viết</button></li>}</ul></details>
     </header>
     {post.content && <Content key={post.content} text={post.content} />}
     {post.media.length > 0 && <MediaGrid items={post.media} />}

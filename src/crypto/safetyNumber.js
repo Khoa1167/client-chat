@@ -1,17 +1,14 @@
-// Safety Number (Key Fingerprint) — đối chiếu giữa 2 thiết bị để xác thực không bị Man-in-the-Middle.
-
-export const computeFingerprint = async (publicKeyJWK) => {
-  if (!publicKeyJWK) return '';
-  const encoder = new TextEncoder();
-  const data = encoder.encode(typeof publicKeyJWK === 'string' ? publicKeyJWK : JSON.stringify(publicKeyJWK));
-  const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-
-  // Format thành 12 nhóm x 5 chữ số
-  const digits = hashArray.map(b => b.toString().padStart(3, '0')).join('');
-  const formatted = [];
-  for (let i = 0; i < 60; i += 5) {
-    formatted.push(digits.substring(i, i + 5));
-  }
-  return formatted.join(' ');
+// Safety Number — đối chiếu giữa 2 người để phát hiện bị tráo khóa (MITM).
+// Tính trên cả khóa mã hóa lẫn khóa ký của mọi thiết bị đang hoạt động, nên đổi/thêm thiết bị thì số đổi.
+export const computeSafetyNumber = async (devices) => {
+  const active = (devices || [])
+    .filter(d => !d.isRevoked && d.publicKey)
+    .map(d => [d.deviceId, d.publicKey, d.signingPublicKey || ''])
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  if (!active.length) return '';
+  const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(active)));
+  const digits = Array.from(new Uint8Array(hashBuffer), b => b.toString().padStart(3, '0')).join('');
+  const groups = [];
+  for (let i = 0; i < 60; i += 5) groups.push(digits.substring(i, i + 5));
+  return groups.join(' ');
 };

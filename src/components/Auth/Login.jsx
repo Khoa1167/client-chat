@@ -102,7 +102,7 @@ export default function Login() {
             {mfaChallenge ? 'Xác thực hai bước' : 'Đăng nhập'}
           </h1>
           
-          <Toast message={error} type="error" variant="banner" alertClassName="shadow-sm py-3 mb-4 rounded-lg text-sm font-medium" />
+          <Toast message={error || (new URLSearchParams(location.search).has('banned') ? 'Tài khoản của bạn đã bị quản trị viên khóa' : '')} type="error" variant="banner" alertClassName="shadow-sm py-3 mb-4 rounded-lg text-sm font-medium" />
           {showRecovery && (
             <button
               type="button"

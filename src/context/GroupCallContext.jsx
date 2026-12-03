@@ -72,9 +72,10 @@ export function GroupCallProvider({ children }) {
 
     setParticipants(prev => {
       const next = new Map(prev);
-      const existing = next.get(remoteUserId) || { userId: remoteUserId, stream: new MediaStream(), isScreenSharing: false };
-      existing.stream.addTrack(consumer.track);
-      next.set(remoteUserId, existing);
+      const existing = next.get(remoteUserId) || { userId: remoteUserId, isScreenSharing: false };
+      // Stream mới (không addTrack vào stream cũ) để component nhận prop mới và gắn lại media.
+      const tracks = existing.stream?.getTracks() || [];
+      next.set(remoteUserId, { ...existing, stream: new MediaStream([...tracks, consumer.track]) });
       return next;
     });
 
@@ -124,13 +125,17 @@ export function GroupCallProvider({ children }) {
   const joinGroupCall = useCallback(async (room, members, type) => {
     if (callState !== 'idle') return;
     const roomId = room._id;
+    let stream = null;
+    let joined = false;
     try {
-      const [iceServers, stream] = await Promise.all([
+      let iceServers;
+      [iceServers, stream] = await Promise.all([
         getCallIceServers(),
         navigator.mediaDevices.getUserMedia({ video: type === 'video', audio: true }),
       ]);
 
       const joinRes = await emitAsync('call:group-join', { roomId });
+      joined = true;
 
       roomIdRef.current = roomId;
       localStreamRef.current = stream;
@@ -194,9 +199,16 @@ export function GroupCallProvider({ children }) {
     } catch (error) {
       console.error('Không thể tham gia cuộc gọi nhóm:', error);
       toast.error(FAILED_REASON_MESSAGE[error.code] || 'Không thể tham gia cuộc gọi nhóm.');
-      cleanupGroupCall();
+      stream?.getTracks().forEach(t => t.stop());
+      // Đã vào phòng SFU thì phải báo rời, tránh để lại người tham gia "ma" trên server.
+      if (joined) {
+        roomIdRef.current = roomId;
+        leaveGroupCall();
+      } else {
+        cleanupGroupCall();
+      }
     }
-  }, [callState, cleanupGroupCall, consumeProducer, emitAsync, on, updateParticipant]);
+  }, [callState, cleanupGroupCall, consumeProducer, emitAsync, leaveGroupCall, on, updateParticipant]);
 
   const toggleMute = useCallback(() => {
     const track = localStreamRef.current?.getAudioTracks()[0];

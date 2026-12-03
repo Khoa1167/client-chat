@@ -105,7 +105,15 @@ export default function IconRail({ view, onSelectChat, onSelectFriends, onOpenPr
       {showLogoutConfirm && (
         <ConfirmModal
           title="Đăng xuất khỏi tài khoản?"
-          description="Bạn sẽ cần đăng nhập lại để tiếp tục sử dụng."
+          description={(
+            <>
+              Toàn bộ tin nhắn và khóa mã hóa trên thiết bị này sẽ bị xóa. Server chỉ giữ tin nhắn 7 ngày.
+              Nếu muốn giữ lịch sử, hãy{' '}
+              <button type="button" className="link link-primary" onClick={() => { setShowLogoutConfirm(false); navigate('/settings?tab=privacy'); }}>
+                sao lưu trước
+              </button>.
+            </>
+          )}
           confirmLabel="Đăng xuất"
           onConfirm={logout}
           onCancel={() => setShowLogoutConfirm(false)}

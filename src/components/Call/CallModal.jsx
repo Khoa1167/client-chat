@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import useCallRingtone from '../../hooks/useCallRingtone';
 import CallControls from './CallControls';
 import CallMinimizedWidget from './CallMinimizedWidget';
@@ -30,27 +30,20 @@ export default function CallModal({
   isMinimized,
   setIsMinimized
 }) {
-  const localVideoRef = useRef(null);
-  const remoteVideoRef = useRef(null);
+  // Callback ref gắn stream mỗi khi <video> mới được mount (thu nhỏ/phóng to, bật lại camera).
+  const localVideoRef = useCallback((el) => {
+    if (!el || !localStream) return;
+    el.srcObject = localStream;
+    el.muted = true;
+  }, [localStream]);
+  const remoteVideoRef = useCallback((el) => {
+    if (!el || !remoteStream) return;
+    el.srcObject = remoteStream;
+    el.muted = false;
+    el.play()?.catch?.(() => {});
+  }, [remoteStream]);
 
   useCallRingtone(callState);
-
-  useEffect(() => {
-    if (callState === 'active') {
-      if (localVideoRef.current && localStream) {
-        localVideoRef.current.srcObject = localStream;
-        localVideoRef.current.muted = true;
-      }
-      if (remoteVideoRef.current && remoteStream) {
-        remoteVideoRef.current.srcObject = remoteStream;
-        remoteVideoRef.current.muted = false;
-        const playPromise = remoteVideoRef.current.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(() => {});
-        }
-      }
-    }
-  }, [callState, localStream, remoteStream]);
 
   if (callState === 'idle') return null;
 

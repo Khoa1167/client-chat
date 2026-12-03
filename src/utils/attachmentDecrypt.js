@@ -52,6 +52,16 @@ export function guessMimeType(fileName) {
   return EXT_MIME_MAP[ext] || 'application/octet-stream';
 }
 
+// MIME do người gửi khai báo; chỉ giữ loại không chạy script khi mở (chặn text/html, SVG... trong origin app).
+const SAFE_MIME = new Set([
+  ...Object.values(EXT_MIME_MAP),
+  'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/aac', 'video/webm', 'video/quicktime',
+]);
+export function safeMimeType(mimeType) {
+  const base = typeof mimeType === 'string' ? mimeType.split(';')[0].trim().toLowerCase() : '';
+  return SAFE_MIME.has(base) ? mimeType : 'application/octet-stream';
+}
+
 // Lấy ciphertext gốc (từ cache, hoặc tải từ server nếu chưa hết hạn) — dùng chung cho hiển thị
 // lẫn backup, không cần key giải mã.
 export async function getRawAttachmentCiphertext(message, userId) {
@@ -77,7 +87,7 @@ export async function getDecryptedAttachmentBlob(message, userId) {
     maxOriginalSize: attachmentLimit(message.type),
   });
   return {
-    blob: new Blob([decrypted.arrayBuffer], { type: pointer.mimeType || decrypted.mimeType || guessMimeType(message.fileName) }),
+    blob: new Blob([decrypted.arrayBuffer], { type: safeMimeType(pointer.mimeType || decrypted.mimeType || guessMimeType(message.fileName)) }),
     fileName: attachmentFileName(message, pointer),
   };
 }
