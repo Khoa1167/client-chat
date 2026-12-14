@@ -14,6 +14,7 @@ import VoiceOverlay from './VoiceOverlay';
 import { publishDraft } from '../../utils/botDraftBus';
 import { toast } from '../common/toastStore';
 import { loadAiMemories } from '../../storage/aiHistoryStore';
+import { getVoiceConsent } from '../../utils/assistant/aiModeGate';
 
 const createMessage = (role, content, extra = {}) => ({
   id: globalThis.crypto.randomUUID(),
@@ -36,6 +37,7 @@ export default function BotChatPanel({
   const { catalog, permissions } = useAiPermissions();
   const { runCommand, pending, cancelPending, resetDialog } = useAssistantActions(userId, permissions, catalog);
   const voice = useVoiceInput();
+  const cloudVoice = mode === 'hybrid' && getVoiceConsent();
   const listEndRef = useRef(null);
   const {
     conversations, activeConversationId, isHistoryLoading,
@@ -304,17 +306,20 @@ export default function BotChatPanel({
           disabled={isGenerating || isHistoryLoading || historyError}
           aria-label={`Câu hỏi cho ${assistantName}`}
         />
-        <Button
-          variant="ghost"
-          size="sm"
-          circle
-          onClick={handleMic}
-          disabled={voice.state === 'transcribing' || (voice.state === 'idle' && !canSubmit)}
-          aria-label={voice.state === 'listening' ? 'Dừng nghe' : `Nói với ${assistantName}`}
-          aria-pressed={voice.state === 'listening'}
-        >
-          <Mic className="w-4 h-4" />
-        </Button>
+        {/* ponytail: nhận dạng trên máy (Whisper) đang lỗi nên chỉ hiện mic khi dùng được nhận dạng cloud; bỏ điều kiện khi Whisper chạy lại. */}
+        {cloudVoice && (
+          <Button
+            variant="ghost"
+            size="sm"
+            circle
+            onClick={handleMic}
+            disabled={voice.state === 'transcribing' || (voice.state === 'idle' && !canSubmit)}
+            aria-label={voice.state === 'listening' ? 'Dừng nghe' : `Nói với ${assistantName}`}
+            aria-pressed={voice.state === 'listening'}
+          >
+            <Mic className="w-4 h-4" />
+          </Button>
+        )}
         <Button variant="primary" size="sm" circle onClick={handleSend} disabled={!canSubmit || !input.trim()}>
           {isGenerating ? <Spinner size="xs" /> : <Send className="w-4 h-4" />}
         </Button>

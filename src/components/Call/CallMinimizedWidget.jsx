@@ -1,3 +1,5 @@
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Mic01Icon, MicOff01Icon } from '@hugeicons/core-free-icons';
 import useDraggableWidget from '../../hooks/useDraggableWidget';
 
 const hiddenAudioVideoStyle = { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' };
@@ -75,7 +77,7 @@ export default function CallMinimizedWidget({
                   <line x1="3" y1="21" x2="10" y2="14" />
                 </svg>
               </button>
-              <span className="text-[10px]">🎙️</span>
+              <HugeiconsIcon icon={isMuted ? MicOff01Icon : Mic01Icon} size={12} strokeWidth={2} className="text-white" />
             </div>
 
             <button onClick={onEndCall} className="btn btn-circle btn-sm btn-error mx-auto shadow-md" title="Gác máy">

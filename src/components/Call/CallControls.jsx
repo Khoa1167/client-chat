@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ScreenShareIcon, ScreenShareOffIcon, SwitchCameraIcon } from '@hugeicons/core-free-icons';
+import { Mic01Icon, MicOff01Icon, ScreenShareIcon, ScreenShareOffIcon, SwitchCameraIcon, Video01Icon, VideoOffIcon } from '@hugeicons/core-free-icons';
 
 // onEndCall là "gác máy" hay "rời cuộc gọi" tùy nơi truyền vào — component không tự phân biệt.
 export default function CallControls({
@@ -22,8 +22,9 @@ export default function CallControls({
         onClick={toggleMute}
         className={`btn btn-circle ${isMuted ? 'btn-error' : 'bg-white/10 hover:bg-white/20 border-white/10 text-white'}`}
         title={isMuted ? 'Bật Mic' : 'Tắt Mic'}
+        aria-label={isMuted ? 'Bật Mic' : 'Tắt Mic'}
       >
-        🎙️
+        <HugeiconsIcon icon={isMuted ? MicOff01Icon : Mic01Icon} size={22} strokeWidth={1.8} />
       </button>
 
       {callType === 'video' && (
@@ -32,8 +33,9 @@ export default function CallControls({
           disabled={isScreenSharing}
           className={`btn btn-circle ${isVideoOff ? 'btn-error' : 'bg-white/10 hover:bg-white/20 border-white/10 text-white'}`}
           title={isScreenSharing ? 'Dừng chia sẻ màn hình để điều khiển camera' : isVideoOff ? 'Bật Camera' : 'Tắt Camera'}
+          aria-label={isVideoOff ? 'Bật Camera' : 'Tắt Camera'}
         >
-          📹
+          <HugeiconsIcon icon={isVideoOff ? VideoOffIcon : Video01Icon} size={22} strokeWidth={1.8} />
         </button>
       )}
 

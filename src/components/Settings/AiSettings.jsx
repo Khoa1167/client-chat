@@ -222,7 +222,7 @@ export default function AiSettings() {
         <span className="min-w-0">
           <span className="text-sm font-semibold">Nhận dạng giọng nói chính xác hơn</span>
           <span className="block mt-1 text-xs text-base-content/60">
-            Âm thanh lệnh bạn nói sẽ được gửi tới Gemini hoặc dịch vụ nhận dạng của thiết bị (có thể là Google) để chuyển thành văn bản, không được mã hóa đầu cuối và không được lưu ở máy chủ của ứng dụng. Tắt thì nhận dạng ngay trên máy, kém chính xác hơn.
+            Âm thanh lệnh bạn nói sẽ được gửi tới Gemini hoặc dịch vụ nhận dạng của thiết bị (có thể là Google) để chuyển thành văn bản, không được mã hóa đầu cuối và không được lưu ở máy chủ của ứng dụng. Tắt thì không ra lệnh bằng giọng nói được.
           </span>
         </span>
         <input

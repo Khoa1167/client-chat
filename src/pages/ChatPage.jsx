@@ -65,6 +65,12 @@ export default function ChatPage() {
     navigate('.', { state: { roomId: room._id } });
   };
 
+  // Điều hướng tới '/' kèm state.view khi đang ở sẵn trang này (vd lệnh "mở danh sách bạn bè" của trợ lý).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (location.state?.view) setView(location.state.view);
+  }, [location.state?.view, location.key]);
+
   // Back/vuốt lùi (POP) làm location.state.roomId biến mất — đồng bộ lại activeRoom theo lịch sử.
   // Chỉ xử lý POP thật, không đụng setSearchParams (REPLACE) của luồng invite/add-friend bên dưới.
   useEffect(() => {

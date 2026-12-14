@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import useBotProfile from '../../hooks/bot/useBotProfile';
 import { saveBotProfile } from '../../storage/botProfileStore';
 import {
-  ASSISTANT_NAME_MAX, VRM_MAX_BYTES, VRM_WARN_BYTES, WAKE_PHRASE_MAX, VrmValidationError,
+  ASSISTANT_NAME_MAX, VRM_MAX_BYTES, VRM_WARN_BYTES, VrmValidationError,
   normalizeAssistantName, normalizeWakePhrase, validateVrm, validateVrmSize,
 } from '../../utils/vrmValidator';
 import Button from '../common/Button';
@@ -120,6 +120,7 @@ export default function BotProfileSettings() {
           disabled={busy}
           onChange={(event) => setDraft(event.target.value)}
         />
+        {/* ponytail: ẩn ô "Câu lệnh đánh thức" vì chưa có tính năng gọi bằng tên; mở lại khi làm xong phần wake word.
         <label className="block text-xs text-base-content/60" htmlFor="bot-wake-phrase">Câu lệnh đánh thức</label>
         <input
           id="bot-wake-phrase"
@@ -130,6 +131,7 @@ export default function BotProfileSettings() {
           onChange={(event) => setWakeDraft(event.target.value)}
         />
         <p className="text-xs text-base-content/60">Câu lệnh đánh thức mới được lưu, chưa có tác dụng cho đến khi hỗ trợ gọi bằng tên.</p>
+        */}
         <Button type="submit" size="sm" disabled={busy || !canSaveName}>Lưu hồ sơ</Button>
       </form>
 
