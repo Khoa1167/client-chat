@@ -8,7 +8,8 @@ const clampPosition = (x, y, widthLimit, heightLimit) => ({
 
 // widthLimit/heightLimit đổi theo loại hiển thị (video/audio) — bong bóng vuông vs tròn khác kích thước.
 // onClick (tùy chọn): bấm mà không kéo (di chuyển dưới CLICK_THRESHOLD) thì coi là click, không phải kéo thả.
-export default function useDraggableWidget({ isMinimized, widthLimit, heightLimit, onClick }) {
+// bottomInset: khoảng cách đáy khi thu nhỏ về góc, để bong bóng không đè thanh điều hướng/ô soạn tin.
+export default function useDraggableWidget({ isMinimized, widthLimit, heightLimit, onClick, bottomInset = 10 }) {
   const [position, setPosition] = useState({ x: window.innerWidth - 160, y: window.innerHeight - 240 });
   const isDraggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0 });
@@ -20,10 +21,10 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
   // Thu nhỏ: về góc dưới phải. Mở rộng: dời lên/trái cho khung nằm trọn màn hình, không tràn xuống dưới.
   useEffect(() => {
     const timer = setTimeout(() => setPosition((prev) => (isMinimized
-      ? clampPosition(window.innerWidth - widthLimit - 10, window.innerHeight - heightLimit - 10, widthLimit, heightLimit)
+      ? clampPosition(window.innerWidth - widthLimit - 10, window.innerHeight - heightLimit - bottomInset, widthLimit, heightLimit)
       : clampPosition(prev.x, prev.y, widthLimit, heightLimit))), 0);
     return () => clearTimeout(timer);
-  }, [isMinimized, widthLimit, heightLimit]);
+  }, [isMinimized, widthLimit, heightLimit, bottomInset]);
 
   useEffect(() => {
     const handleResize = () => {

@@ -42,6 +42,8 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- Ghi âm tin nhắn thoại (useVoiceRecorder.js) + dictation Web Speech API (useDictation.js) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- WebView cần thêm quyền này thì getUserMedia mới thu được âm thanh -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Quét QR mời vào nhóm (QRScannerModal.jsx) -->
     <uses-permission android:name="android.permission.CAMERA" />
 </manifest>

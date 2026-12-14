@@ -6,6 +6,7 @@ import { toast } from '../components/common/toastStore';
 import { debugLog } from '../utils/debugLog';
 import { cacheMessages, updateCachedMessage } from '../crypto';
 import { getMyRooms } from '../api/rooms.api';
+import { noteRoomEpoch } from '../utils/roomEpochs';
 import { getOutboxEntries, onOutboxChange, removeOutboxEntry, updateOutboxStatus } from '../storage/outboxStore';
 import { distributeOutboxSenderKey } from '../hooks/chat/useRoomEncryption';
 
@@ -242,6 +243,8 @@ export const SocketProvider = ({ children }) => {
       }
     };
     socket.on('message:new', onNewMessage);
+    const onSenderKeyRotated = ({ roomId, epoch }) => noteRoomEpoch(roomId, epoch);
+    socket.on('sender_key:rotated', onSenderKeyRotated);
     if (socket.connected) { void pullMailbox(); void flushOutbox(); }
 
     // Đảm bảo socket kết nối lại nếu bị ngắt trong StrictMode cleanup
@@ -262,6 +265,7 @@ export const SocketProvider = ({ children }) => {
       if (flushTimer) clearTimeout(flushTimer);
       offOutboxChange();
       socket.off('message:new', onNewMessage);
+      socket.off('sender_key:rotated', onSenderKeyRotated);
       socket.off('connect', onConnect);
       socket.off('connect_error', onConnectError);
       socket.off('account:banned', onAccountBanned);

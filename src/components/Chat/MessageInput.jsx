@@ -68,13 +68,26 @@ export default function MessageInput({ onSend, onTyping, replyTo, onCancelReply,
     selectedFilesRef.current = selectedFiles;
   }, [selectedFiles]);
 
+  // Co giãn chiều cao ô soạn theo nội dung, tính lại cả khi chiều rộng đổi
   useEffect(() => {
     const input = messageInputRef.current;
     if (!input) return;
-    input.style.height = 'auto';
-    const maxHeight = parseFloat(getComputedStyle(input).maxHeight);
-    input.style.height = `${Math.min(input.scrollHeight, maxHeight)}px`;
-    input.style.overflowY = input.scrollHeight > maxHeight ? 'auto' : 'hidden';
+    const fit = () => {
+      if (!input.value) { input.style.height = ''; input.style.overflowY = 'hidden'; return; }
+      input.style.height = 'auto';
+      const maxHeight = parseFloat(getComputedStyle(input).maxHeight);
+      input.style.height = `${Math.min(input.scrollHeight, maxHeight)}px`;
+      input.style.overflowY = input.scrollHeight > maxHeight ? 'auto' : 'hidden';
+    };
+    fit();
+    let width = input.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (input.clientWidth === width) return;
+      width = input.clientWidth;
+      fit();
+    });
+    observer.observe(input);
+    return () => observer.disconnect();
   }, [content]);
 
   // Dùng chung cho cả chọn qua input file lẫn kéo-thả — validate size + tạo preview giống hệt nhau

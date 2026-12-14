@@ -17,6 +17,9 @@ import { CANCEL_WINDOW_MS, createPendingAction } from '../../utils/assistant/pen
 import useRoomEncryption from '../chat/useRoomEncryption';
 import { useSocket } from '../useSocket';
 import { messageAad } from '../../crypto';
+import { getCachedMessages, iterateAllCachedMessages } from '../../crypto/messageCache';
+import { decryptCachedMessages } from '../../crypto/messageDecryption';
+import { findMatches, formatMatches, formatRecent } from '../../utils/assistant/messageDigest';
 
 const CANCEL_HINT = 'Gõ "hủy" hoặc bấm Hủy để dừng.';
 const WINDOW_SECONDS = CANCEL_WINDOW_MS / 1000;
@@ -26,18 +29,63 @@ const loadContacts = async (userId) => (await getFriends())
   .filter((friend) => friend?._id)
   .map((friend) => ({ id: friend._id, name: friend.nickname || '', user: friend }));
 
-// Trả về { contact } nếu chắc chắn một người; { dialog } nếu cần hỏi lại (nhiều người hoặc khớp mờ); { reply } nếu không thấy.
-const resolveContact = async (userId, params, command) => {
-  const contacts = await loadContacts(userId);
-  if (params.contactId) {
-    const contact = contacts.find((item) => String(item.id) === String(params.contactId));
-    return contact ? { contact } : { reply: 'Mình không tìm thấy người này trong danh sách bạn bè nữa.' };
+// Chọn một mục theo id đã chọn hoặc theo tên; trả về { item } | { dialog } (nhiều kết quả/khớp mờ) | { reply } (không thấy).
+const pickOne = (items, id, query, command, idKey, texts) => {
+  if (id) {
+    const item = items.find((entry) => String(entry.id) === String(id));
+    return item ? { item } : { reply: texts.gone };
   }
-  const { matches, fuzzy } = findContacts(contacts, params.recipientQuery);
-  if (matches.length === 0) return { reply: `Mình không thấy ai tên "${params.recipientQuery}" trong danh sách bạn bè.` };
-  if (matches.length > 1) return { dialog: createDialog('choose', command, { candidates: matches.slice(0, MAX_CHOICES) }) };
-  if (fuzzy) return { dialog: createDialog('confirm', command, { candidate: matches[0] }) };
-  return { contact: matches[0] };
+  const { matches, fuzzy } = findContacts(items, query);
+  if (matches.length === 0) return { reply: texts.none(query) };
+  if (matches.length > 1) return { dialog: createDialog('choose', command, { candidates: matches.slice(0, MAX_CHOICES), idKey }) };
+  if (fuzzy) return { dialog: createDialog('confirm', command, { candidate: matches[0], idKey }) };
+  return { item: matches[0] };
+};
+
+const CONTACT_TEXTS = {
+  gone: 'Mình không tìm thấy người này trong danh sách bạn bè nữa.',
+  none: (query) => `Mình không thấy ai tên "${query}" trong danh sách bạn bè.`,
+};
+const ROOM_TEXTS = {
+  gone: 'Mình không tìm thấy nhóm này nữa.',
+  none: (query) => `Mình không thấy nhóm nào tên "${query}".`,
+};
+
+// Trả về { contact } nếu chắc chắn một người; { dialog } nếu cần hỏi lại; { reply } nếu không thấy.
+const resolveContact = async (userId, params, command) => {
+  const found = pickOne(await loadContacts(userId), params.contactId, params.recipientQuery, command, 'contactId', CONTACT_TEXTS);
+  return found.item ? { contact: found.item } : found;
+};
+
+// Phòng để đọc tin: nhóm theo tên, hoặc chat 1-1 với một người bạn. Trả về { room: { id, title } } | { dialog } | { reply }.
+const resolveReadRoom = async (userId, params, command) => {
+  if (params.roomId || params.roomQuery) {
+    const groups = (await getMyRooms()).filter((room) => !room.isDM).map((room) => ({ id: room._id, name: room.name || '' }));
+    const found = pickOne(groups, params.roomId, params.roomQuery, command, 'roomId', ROOM_TEXTS);
+    return found.item ? { room: { id: found.item.id, title: `trong nhóm ${found.item.name}` } } : found;
+  }
+  const resolved = await resolveContact(userId, params, command);
+  if (!resolved.contact) return resolved;
+  const dmRoom = await getDmRoom(resolved.contact.id);
+  return dmRoom?._id
+    ? { room: { id: dmRoom._id, title: `với ${resolved.contact.name}` } }
+    : { reply: `Mình không tìm thấy cuộc trò chuyện với ${resolved.contact.name}.` };
+};
+
+// Tìm trên mọi phòng đã lưu khi lệnh không nêu phòng; tên phòng nhóm lấy từ danh sách phòng.
+const searchEverywhere = async (userId, keyword) => {
+  const matches = [];
+  for await (const batch of iterateAllCachedMessages(userId)) {
+    const byRoom = new Map();
+    for (const message of batch) {
+      const roomId = String(message.room?._id ?? message.room ?? message.roomId);
+      byRoom.set(roomId, [...(byRoom.get(roomId) ?? []), message]);
+    }
+    for (const [roomId, messages] of byRoom) matches.push(...findMatches(await decryptCachedMessages(userId, roomId, messages), keyword));
+  }
+  const rooms = await getMyRooms().catch(() => []);
+  const roomNames = new Map(rooms.map((room) => [String(room._id), room.isDM ? 'Chat riêng' : (room.name || 'Nhóm')]));
+  return { matches: findMatches(matches, keyword), roomNames };
 };
 
 // Hybrid: nhờ Gemini viết lại ý thành tin nhắn tự nhiên (chỉ gửi phần ý, không gửi tên hay danh bạ); lỗi hoặc Riêng tư thì dùng nguyên văn.
@@ -171,8 +219,31 @@ export default function useAssistantActions(userId, permissions, catalog) {
     return { handled: true, reply: announce, done };
   }, [callContact, manager, openDialog, sendMessage, userId]);
 
+  // Đọc/tìm tin trong kho đã giải mã trên máy; kết quả là localOnly — không bao giờ đưa vào ngữ cảnh Gemini.
+  const runRead = useCallback(async (command) => {
+    const { action, params } = command;
+    if (action === 'search_messages' && !params.roomId && !params.roomQuery && !params.recipientQuery && !params.contactId) {
+      const { matches, roomNames } = await searchEverywhere(userId, params.keyword);
+      return { handled: true, localOnly: true, reply: formatMatches(matches, { selfId: userId, keyword: params.keyword, roomNames }) };
+    }
+    const resolved = await resolveReadRoom(userId, params, command);
+    if (resolved.dialog) return openDialog(resolved.dialog);
+    if (!resolved.room) return { handled: true, reply: resolved.reply };
+    const { room } = resolved;
+    if (action === 'find_room') {
+      navigate(`/?room=${room.id}`);
+      return { handled: true, reply: `Đang mở nhóm ${room.title.replace(/^trong nhóm /, '')}.` };
+    }
+    const messages = await decryptCachedMessages(userId, room.id, await getCachedMessages(userId, room.id));
+    const reply = action === 'search_messages'
+      ? formatMatches(findMatches(messages, params.keyword), { selfId: userId, keyword: params.keyword, title: room.title })
+      : formatRecent(messages, { selfId: userId, title: room.title });
+    return { handled: true, localOnly: true, reply };
+  }, [navigate, openDialog, userId]);
+
   const runImmediate = useCallback(async (command) => {
     const { action, params } = command;
+    if (['find_room', 'read_recent_messages', 'search_messages'].includes(action)) return runRead(command);
     if (action === 'open_friends') {
       navigate('/', { state: { view: 'friends' } });
       return 'Đã mở danh sách bạn bè.';
@@ -199,7 +270,7 @@ export default function useAssistantActions(userId, permissions, catalog) {
       return `Mình đã soạn sẵn tin cho ${contact.name} trong ô chat, bạn xem lại rồi tự gửi nhé.`;
     }
     return `Đang mở chat với ${contact.name}.`;
-  }, [endCall, log, navigate, openDialog, userId]);
+  }, [endCall, log, navigate, openDialog, runRead, userId]);
 
   const execute = useCallback(async (command, context) => {
     const authorization = authorizeAction(permissionsRef.current, catalogRef.current, command, context);

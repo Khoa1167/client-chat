@@ -11,7 +11,7 @@ export const normalizeText = (value) => String(value ?? '')
 const RULES = [
   { action: 'open_friends', pattern: /^(?:mo|vao) (?:danh sach )?ban be$/ },
   { action: 'open_chat', pattern: /^(?:mo|vao) (?:chat|tin nhan|cuoc tro chuyen|doan chat) (?:voi|cua) (.+)$/, query: 1 },
-  { action: 'find_contact', pattern: /^tim (?:ban )?(.+)$/, query: 1 },
+  { action: 'find_contact', pattern: /^tim (?!tin nhan\b)(?:ban )?(.+)$/, query: 1 },
   { action: 'start_video_call', pattern: /^goi video$/ },
   { action: 'start_audio_call', pattern: /^goi(?: (?:dien thoai|dien|thoai))?$/ },
   { action: 'start_video_call', pattern: /^goi video (?:cho |voi )?(.+)$/, query: 1 },
@@ -62,11 +62,34 @@ const parseCompose = (text) => {
   return null;
 };
 
+// "nhóm X"/"phòng X" là phòng nhóm; còn lại là tên bạn bè (chat 1-1).
+const readTarget = (value) => {
+  const room = /^(?:nhom|phong)(?: chat)? (.+)$/.exec(value ?? '');
+  if (room) return { roomQuery: room[1] };
+  return value ? { recipientQuery: value } : {};
+};
+
+const READ_PREFIX = '(?:doc|xem)(?: (?:cac|nhung))? tin nhan(?: (?:moi nhat|gan nhat|gan day|moi))?';
+const READ_RULES = [
+  { pattern: /^(?:mo|vao) (?:nhom|phong)(?: chat)? (.+)$/, build: (m) => ({ action: 'find_room', params: { roomQuery: m[1] } }) },
+  { pattern: /^tim(?: kiem)? tin nhan (?:cua|voi|tu|trong|o) (.+)$/, build: (m) => ({ action: 'read_recent_messages', params: readTarget(m[1]) }) },
+  {
+    pattern: /^tim(?: kiem)? tin nhan (?:(?:ve|co|chua|noi ve|nhac den) )?(?:(?:cum tu|tu khoa|chu|tu) )?(.+?)(?: (?:trong|o|voi|cua|tu) (.+))?$/,
+    build: (m) => ({ action: 'search_messages', params: { keyword: m[1], ...readTarget(m[2]) } }),
+  },
+  { pattern: new RegExp(`^${READ_PREFIX}(?: (?:cua|voi|tu|trong|o))? (.+)$`), build: (m) => ({ action: 'read_recent_messages', params: readTarget(m[1]) }) },
+  { pattern: /^(.+?) (?:nhan|noi|gui) (?:gi|cai gi)(?: vay| the| day)?$/, build: (m) => ({ action: 'read_recent_messages', params: readTarget(m[1]) }) },
+];
+
 // Trả về { action, params } hoặc null nếu không khớp quy tắc nào.
 export const parseCommand = (text) => {
   const composed = parseCompose(text);
   if (composed) return composed;
   const normalized = normalizeText(text);
+  for (const { pattern, build } of READ_RULES) {
+    const match = pattern.exec(normalized);
+    if (match) return build(match);
+  }
   for (const { action, pattern, query } of RULES) {
     const match = pattern.exec(normalized);
     if (match) return { action, params: query ? { recipientQuery: match[query] } : {} };

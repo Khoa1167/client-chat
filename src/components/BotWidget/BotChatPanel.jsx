@@ -109,7 +109,7 @@ export default function BotChatPanel({
     }
     if (local.handled) {
       setMessages((current) => [
-        ...current, userMessage, ...(local.reply ? [createMessage('assistant', local.reply)] : []),
+        ...current, userMessage, ...(local.reply ? [createMessage('assistant', local.reply, local.localOnly ? { localOnly: true } : {})] : []),
       ]);
       speakIf(voiceInitiated, local.reply, local.expectReply);
       local.done?.then((reply) => {
@@ -246,7 +246,7 @@ export default function BotChatPanel({
         )}
         {messages.map((m) => (
           <div key={m.id} className={`chat ${m.role === 'user' ? 'chat-end' : 'chat-start'}`}>
-            <div className="chat-bubble text-sm">
+            <div className="chat-bubble text-sm whitespace-pre-line break-words">
               {m.content}
               {m.role === 'assistant' && (
                 <span className="flex gap-2 mt-1">

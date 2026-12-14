@@ -436,7 +436,7 @@ export default function SettingsPage() {
           <Tabs active={tab} onChange={setTab} tabs={SETTINGS_TABS} />
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-20 md:pb-6 relative">
+        <div className="flex-1 overflow-y-auto px-4 pt-4 sm:px-6 sm:pt-6 pb-20 md:pb-6 relative">
           <div className="max-w-lg w-full mx-auto">
             {/* Thông tin cá nhân */}
             {tab === 'info' && (

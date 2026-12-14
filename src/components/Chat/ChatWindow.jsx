@@ -224,6 +224,15 @@ export default function ChatWindow({ room, onCloseChat, onBackToFriends, onIniti
     }
   }, [handleSend, user._id, roomId]);
 
+  // Tin bị từ chối vì epoch cũ thì tự mã hóa lại bằng epoch mới; giới hạn số lần để không lặp vô hạn.
+  const autoRetried = useRef(new Set());
+  useEffect(() => {
+    const stale = messages.find(msg => msg.outboxStatus === 'failed' && msg.reason === 'epoch_stale' && msg.canRetry && !autoRetried.current.has(msg.clientMsgId));
+    if (!stale || autoRetried.current.size >= 20) return;
+    autoRetried.current.add(stale.clientMsgId);
+    void handleRetryOutbox(stale);
+  }, [messages, handleRetryOutbox]);
+
   const handleForwardClick = useCallback((message) => {
     setForwardTargetMessage(message);
     setShowForward(true);

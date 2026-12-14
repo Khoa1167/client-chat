@@ -1,5 +1,6 @@
 import { aadForMessage, decryptContentWithKey, messageAad } from './sessionKey';
 import { resolveMessageKey } from './resolveMessageKey';
+import { cacheMessages } from './messageCache';
 
 // Giải mã 1 tin nhắn — trả cả key resolved (__key) để tái dùng cho file đính kèm/forward.
 // aad mặc định lấy từ chính tin nhắn (clientMsgId hoặc _id nếu đã sửa).
@@ -39,11 +40,23 @@ export async function decryptPollVotes(roomId, pollVotes, pollId) {
   return Object.fromEntries(decrypted);
 }
 
+// Giải mã tin lấy từ kho cục bộ và ghi lại bản giải mã thành công (tin chưa có khóa để lần sau thử lại).
+export async function decryptCachedMessages(userId, roomId, cached) {
+  const messages = await processDecryption(roomId, cached);
+  const fresh = messages.filter((message, index) => message.__key && !cached[index].rawContent);
+  if (fresh.length) await cacheMessages(userId, roomId, fresh).catch(() => {});
+  return messages;
+}
+
 export async function processDecryption(roomId, rawMessages) {
   return Promise.all(
     rawMessages.map(async (m) => {
       if (m.isDeleted) return m;
-      if (m.rawContent) return m;
+      if (m.rawContent) {
+        // Kho cục bộ không lưu __key; tin có tệp đính kèm cần lấy lại khóa thì mới giải mã được tệp.
+        if (m.__key || m.type === 'text' || m.type === 'poll') return m;
+        return { ...m, __key: await resolveMessageKey(roomId, m).catch(() => null) };
+      }
       const { text, key } = await decryptIncomingMessage(roomId, m);
       const replyToMsg = await decryptReplyToPreview(roomId, m.replyTo);
       const pollVotes = m.type === 'poll' ? await decryptPollVotes(roomId, m.pollVotes, m._id) : undefined;

@@ -138,8 +138,10 @@ try {
   await screenshot('desktop-composer');
   await clickText('Đăng bài');
   await until("document.body.innerText.includes('Bài kiểm thử UI hoàn chỉnh') && !document.querySelector('[role=dialog]')", 'create post');
-  await evaluate("(()=>{const e=document.querySelector('article select[aria-label=\"Cảm xúc bài viết\"]');e.value='love';e.dispatchEvent(new Event('change',{bubbles:true}));})()");
-  await until("document.querySelector('article select[aria-label=\"Cảm xúc bài viết\"]').value==='love'", 'reaction');
+  await evaluate("document.querySelector('article button[aria-label^=\"Cảm xúc bài viết\"]').click()");
+  await until("!!document.querySelector('article [role=menu] button[aria-label=\"Yêu thích\"]')", 'reaction menu');
+  await evaluate("document.querySelector('article [role=menu] button[aria-label=\"Yêu thích\"]').click()");
+  await until("document.querySelector('article button[aria-label^=\"Cảm xúc bài viết\"]').getAttribute('aria-label').endsWith('Yêu thích')", 'reaction');
   await clickText('Bình luận');
   await fill('textarea[aria-label="Viết bình luận"]', 'Bình luận kiểm thử'); await clickText('Gửi');
   await until("document.body.innerText.includes('Bình luận kiểm thử')", 'comment create');

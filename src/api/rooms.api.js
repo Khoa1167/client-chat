@@ -1,7 +1,11 @@
 import api from './client';
+import { noteRoomEpoch } from '../utils/roomEpochs';
 
 export const getMyRooms = () =>
-  api.get('/rooms').then(res => res.data);
+  api.get('/rooms').then(res => {
+    res.data.forEach(room => noteRoomEpoch(room._id, room.senderKeyEpoch));
+    return res.data;
+  });
 
 export const createRoom = (payload) =>
   api.post('/rooms', payload).then(res => res.data);
@@ -96,17 +100,20 @@ export const grantPermission = (roomId, userId, permission) =>
 export const revokePermission = (roomId, userId, permission) =>
   api.delete(`/rooms/${roomId}/permissions/${userId}`, { data: { permission } }).then(res => res.data);
 
+// PUT bản mã lên URL ký sẵn; bọc trong File vì CapacitorHttp trên Android làm hỏng body Uint8Array.
+export const putEncryptedBytes = (uploadUrl, bytes) => fetch(uploadUrl, {
+  method: 'PUT',
+  headers: { 'Content-Type': 'application/octet-stream' },
+  body: new File([bytes], 'upload', { type: 'application/octet-stream' }),
+});
+
 export const uploadEncryptedAttachment = async (roomId, type, ciphertext) => {
   const reservation = await api.post(`/rooms/${roomId}/attachments`, {
     type,
     expectedSize: ciphertext.byteLength,
   }).then(res => res.data);
 
-  const response = await fetch(reservation.uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/octet-stream' },
-    body: ciphertext,
-  });
+  const response = await putEncryptedBytes(reservation.uploadUrl, ciphertext);
   if (!response.ok) throw new Error('Không thể upload attachment lên R2');
 
   await api.post(`/rooms/${roomId}/attachments/${reservation.attachmentId}/complete`);

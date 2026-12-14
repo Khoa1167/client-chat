@@ -10,6 +10,12 @@ const hasRecipient = (params) => hasText(params?.recipientQuery) || hasText(para
 const needsRecipient = hasRecipient;
 const needsMessage = (params) => hasRecipient(params) && hasText(params.content) && params.content.length <= MAX_CONTENT_CHARS;
 
+const MAX_KEYWORD_CHARS = 100;
+// Đích đọc tin: phòng nhóm (roomQuery/roomId) hoặc bạn bè (chat 1-1).
+const hasRoom = (params) => hasText(params?.roomQuery) || hasText(params?.roomId);
+const hasReadTarget = (params) => hasRoom(params) || hasRecipient(params);
+const hasKeyword = (params) => hasText(params?.keyword) && params.keyword.length <= MAX_KEYWORD_CHARS;
+
 const missingRecipient = (params) => (hasRecipient(params) ? [] : ['recipient']);
 const missingMessage = (params) => [...missingRecipient(params), ...(hasText(params?.content) ? [] : ['content'])];
 
@@ -23,6 +29,9 @@ export const ACTIONS = {
   start_audio_call: { isValid: needsRecipient, missing: missingRecipient },
   start_video_call: { isValid: needsRecipient, missing: missingRecipient },
   end_call: { isValid: () => true },
+  find_room: { isValid: hasRoom },
+  read_recent_messages: { isValid: hasReadTarget },
+  search_messages: { isValid: hasKeyword },
 };
 
 // Trả về { ok, reason?, capability?, delayed? }. delayed: cấp 2, phải xin token server và qua khoảng chờ hủy.

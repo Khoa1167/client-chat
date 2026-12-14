@@ -379,6 +379,7 @@ export default function Sidebar({ activeRoom, onSelectRoom }) {
                             lastMsg.type === 'image' ? '[Hình ảnh]' :
                             lastMsg.type === 'audio' ? '[Tin nhắn thoại]' :
                             lastMsg.type === 'file' ? `[Tệp: ${lastMsg.fileName || 'Tài liệu'}]` :
+                            lastMsg.type === 'poll' ? '[Khảo sát]' :
                             lastMsg.content
                           )}
                         </>

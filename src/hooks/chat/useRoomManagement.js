@@ -6,6 +6,7 @@ import {
   getJoinRequests, approveJoinRequest, rejectJoinRequest,
 } from '../../api/rooms.api';
 import { toast } from '../../components/common/toastStore';
+import { latestRoomEpoch, onRoomEpoch } from '../../utils/roomEpochs';
 
 // Lấy thông tin người đang chat cùng trong phòng DM
 const getDMPartner = (room, currentUser) => {
@@ -22,7 +23,11 @@ export default function useRoomManagement(room, user, { emit, on, isConnected },
     () => getDMPartner(room, user)?.isOnline ?? null
   );
   const [rotatedEpoch, setRotatedEpoch] = useState(null);
-  const currentEpoch = rotatedEpoch !== null ? rotatedEpoch : (room?.senderKeyEpoch ?? 0);
+  const currentEpoch = latestRoomEpoch(room?._id, rotatedEpoch ?? room?.senderKeyEpoch ?? 0);
+  // Vẽ lại khi epoch của phòng này đổi ở roomEpochs (kể cả lúc phòng chưa mở hay vừa kết nối lại).
+  useEffect(() => onRoomEpoch((roomId, epoch) => {
+    if (roomId === room?._id?.toString()) setRotatedEpoch(epoch);
+  }), [room?._id]);
   // Danh sách thành viên/admin/chủ phòng — khởi tạo từ prop, cập nhật realtime qua
   // 'room:member_left'/'room:updated' (room prop là snapshot, không tự đổi khi người khác
   // rời/bị kick/được phong admin trong lúc mình đang mở đúng phòng này)

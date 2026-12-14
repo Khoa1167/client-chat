@@ -430,6 +430,7 @@ function MessageItem({ message, onReact, onReply, isDM, seenAt, onForwardClick, 
               message.replyTo.type === 'audio' ? 'Tin nhắn thoại' :
               message.replyTo.type === 'image' ? '[Hình ảnh]' :
               message.replyTo.type === 'file' ? `[Tệp: ${message.replyTo.fileName || 'Tài liệu'}]` :
+              message.replyTo.type === 'poll' ? '[Khảo sát]' :
               message.replyTo.content
             )}
           </span>

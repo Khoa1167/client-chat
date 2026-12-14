@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { sendAiChat } from '../../api/ai.api';
-
-// Luôn bắt đầu context bằng lượt user và chừa dưới giới hạn 30 message của server.
-const MAX_CONTEXT_MESSAGES = 29;
+import { buildAiContext } from '../../utils/assistant/aiContext';
 
 export default function useBotLLM(onConsentRequired) {
   const navigate = useNavigate();
@@ -20,8 +18,7 @@ export default function useBotLLM(onConsentRequired) {
     const controller = new AbortController();
     requestRef.current = controller;
     try {
-      const validHistory = history.filter((message) => !message.failed);
-      const context = shareAiConversationHistory ? validHistory.slice(-MAX_CONTEXT_MESSAGES) : validHistory.slice(-1);
+      const context = buildAiContext(history, shareAiConversationHistory);
       const data = await sendAiChat(context, memories, controller.signal, assistantName);
       setStatus('ready');
       return data.reply;

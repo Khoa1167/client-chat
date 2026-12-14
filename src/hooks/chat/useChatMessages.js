@@ -6,7 +6,7 @@ import {
   decryptIncomingMessage as decryptIncomingMessageFor,
   decryptReplyToPreview as decryptReplyToPreviewFor,
   decryptPollVotes as decryptPollVotesFor,
-  processDecryption as processDecryptionFor,
+  decryptCachedMessages,
 } from '../../crypto/messageDecryption';
 import { toast } from '../../components/common/toastStore';
 import { getOutboxEntries, onOutboxChange, removeOutboxEntry } from '../../storage/outboxStore';
@@ -24,6 +24,7 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
   const [hasMore, setHasMore] = useState(true);
   const [typing, setTyping] = useState([]);
   const [replyTo, setReplyTo] = useState(null);
+  const unreadWhileHiddenRef = useRef(false);
   const localCursorRef = useRef(null);
   const loadingOlderRef = useRef(false);
   // Mốc đối phương đọc gần nhất (chỉ DM) — khởi tạo từ room (đã tính sẵn server-side), cập nhật live qua 'room:read'.
@@ -37,7 +38,7 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
   const decryptIncomingMessage = (msg) => decryptIncomingMessageFor(room._id, msg);
   const decryptReplyToPreview = (replyToMsg) => decryptReplyToPreviewFor(room._id, replyToMsg);
   const decryptPollVotes = (pollVotes, pollId) => decryptPollVotesFor(room._id, pollVotes, pollId);
-  const processDecryption = (rawMessages) => processDecryptionFor(room._id, rawMessages);
+  const processDecryption = (cached) => decryptCachedMessages(user._id, room._id, cached);
 
   useEffect(() => {
     if (!room) return;
@@ -111,6 +112,18 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
     };
   }, []);
 
+  // Tin đến lúc ứng dụng đang ẩn thì báo "đã đọc" khi người dùng quay lại phòng đang mở.
+  useEffect(() => {
+    if (!room) return undefined;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !unreadWhileHiddenRef.current) return;
+      unreadWhileHiddenRef.current = false;
+      emit('room:read', { roomId: room._id });
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [room, emit]);
+
   // Lắng nghe các sự kiện WebSocket liên quan tới danh sách tin nhắn (message:*, typing:*)
   useEffect(() => {
     if (!room) return;
@@ -133,6 +146,10 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
         }
         if (msg.sender?._id?.toString() === user._id?.toString()) {
           bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        } else if (document.visibilityState === 'visible') {
+          emit('room:read', { roomId: room._id });
+        } else {
+          unreadWhileHiddenRef.current = true;
         }
       }
     });

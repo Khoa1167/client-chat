@@ -14,6 +14,8 @@ import BotAvatar from './BotAvatar';
 import BotChatPanel from './BotChatPanel';
 
 const BUBBLE_SIZE = 72;
+// Điện thoại: nâng bong bóng lên trên thanh điều hướng dưới và ô soạn tin.
+const MOBILE_BUBBLE_INSET = 140;
 
 export default function BotWidget() {
   const navigate = useNavigate();
@@ -65,6 +67,7 @@ export default function BotWidget() {
   const { position, setPosition, handleMouseDown, handleTouchStart } = useDraggableWidget({
     isMinimized: !isOpen, widthLimit, heightLimit,
     onClick: handleOpen,
+    bottomInset: mobile ? MOBILE_BUBBLE_INSET : 10,
   });
 
   if (!enabled) return null;

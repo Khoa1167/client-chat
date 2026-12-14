@@ -117,7 +117,7 @@ export default function useAiHistoryPersistence({
         setConversations((current) => [conversation, ...current]);
       }
       for (const message of messages) {
-        if (message.failed || syncedIdsRef.current.has(message.id)) continue;
+        if (message.failed || message.localOnly || syncedIdsRef.current.has(message.id)) continue;
         await saveAiMessage(conversation.id, await encryptAiMessage(message, key));
         syncedIdsRef.current.add(message.id);
       }

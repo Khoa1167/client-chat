@@ -15,8 +15,9 @@ const ORDINALS = { 1: 0, mot: 0, dau: 0, 'dau tien': 0, nhat: 0, 2: 1, hai: 1, 3
 const keepAccents = (text) => String(text ?? '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const ordinalIndex = (text) => ORDINALS[normalizeText(text).replace(/^(?:(?:nguoi|thu|so|cai|tu) )+/, '')];
 
-export const createDialog = (kind, command, { candidates, candidate } = {}, now = Date.now()) => ({
-  kind, command, candidates, candidate, retries: 0, expiresAt: now + DIALOG_TTL_MS,
+// idKey: tham số nhận id được chọn — 'contactId' (bạn bè) hoặc 'roomId' (phòng nhóm).
+export const createDialog = (kind, command, { candidates, candidate, idKey = 'contactId' } = {}, now = Date.now()) => ({
+  kind, command, candidates, candidate, idKey, retries: 0, expiresAt: now + DIALOG_TTL_MS,
 });
 
 const VERBS = { send_message: 'nhắn', draft_message: 'soạn tin', start_audio_call: 'gọi', start_video_call: 'gọi video' };
@@ -28,7 +29,8 @@ export function promptFor(state) {
   if (state.kind === 'content') return state.command.action === 'draft_message' ? `Bạn muốn soạn tin gì cho ${nameOf(state)}?` : `Bạn muốn nhắn gì cho ${nameOf(state)}?`;
   if (state.kind === 'recipient') return `Bạn muốn ${verb} cho ai?`;
   if (state.kind === 'confirm') return `Ý bạn là ${state.candidate.name} đúng không?`;
-  return `Có nhiều người khớp: ${state.candidates.map((item, index) => `${index + 1}. ${item.name}`).join(', ')}. Bạn chọn ai?`;
+  const room = state.idKey === 'roomId';
+  return `Có nhiều ${room ? 'nhóm' : 'người'} khớp: ${state.candidates.map((item, index) => `${index + 1}. ${item.name}`).join(', ')}. Bạn chọn ${room ? 'nhóm nào' : 'ai'}?`;
 }
 
 const retry = (state, now, reply) => (state.retries >= MAX_RETRIES
@@ -51,12 +53,12 @@ export function nextStep(state, text, now = Date.now()) {
   }
   if (state.kind === 'confirm') {
     const reply = keepAccents(answer);
-    if (YES.has(reply)) return withParams(state, { contactId: state.candidate.id });
+    if (YES.has(reply)) return withParams(state, { [state.idKey ?? 'contactId']: state.candidate.id });
     if (NO.has(reply)) return { kind: 'cancel' };
     return retry(state, now, promptFor(state));
   }
   const index = ordinalIndex(answer);
-  if (index !== undefined && state.candidates[index]) return withParams(state, { contactId: state.candidates[index].id });
+  if (index !== undefined && state.candidates[index]) return withParams(state, { [state.idKey ?? 'contactId']: state.candidates[index].id });
   const { matches } = findContacts(state.candidates, answer);
-  return matches.length === 1 ? withParams(state, { contactId: matches[0].id }) : retry(state, now, promptFor(state));
+  return matches.length === 1 ? withParams(state, { [state.idKey ?? 'contactId']: matches[0].id }) : retry(state, now, promptFor(state));
 }

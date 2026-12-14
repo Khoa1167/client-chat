@@ -7,6 +7,7 @@ import DeviceLinkQrView from './DeviceLinkQrView';
 import DeviceLinkOtpView from './DeviceLinkOtpView';
 import { toast } from '../common/toastStore';
 import { useSocket } from '../../hooks/useSocket';
+import { putEncryptedBytes } from '../../api/rooms.api';
 import {
   createDeviceLinkKeyPair, exportDeviceLinkPublicKey, createEncryptedDeviceArchive, importEncryptedDeviceArchive,
 } from '../../crypto';
@@ -155,9 +156,7 @@ export default function DeviceLinkModal({ user, onClose }) {
             contentLength: part.bytes.byteLength,
             isFinal: part.isFinal,
           });
-          const response = await fetch(uploadUrl, {
-            method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: part.bytes,
-          });
+          const response = await putEncryptedBytes(uploadUrl, part.bytes);
           uploaded = response.ok;
         }
         if (!uploaded) throw new Error('upload failed');
