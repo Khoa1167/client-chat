@@ -10,6 +10,8 @@ import Spinner from '../common/Spinner';
 import OtpInput from '../common/OtpInput';
 import useTimedMessage from '../../hooks/useTimedMessage';
 import { getPasskeyLoginOptions } from '../../api/auth.api';
+import { formatDistanceToNow } from 'date-fns';
+import { vi } from 'date-fns/locale';
 
 const turnstileEnabled = !!import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
 
@@ -31,6 +33,7 @@ export default function Login() {
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
   const [mfaMethods, setMfaMethods] = useState({ totp: false, passkey: false, recovery: false });
   const [remember, setRemember]       = useState(false);
+  const [deviceLimit, setDeviceLimit] = useState(null);
   const { login, verifyTotpLogin, verifyPasskeyLogin } = useAuth();
   const navigate                      = useNavigate();
   const location                      = useLocation();
@@ -53,6 +56,7 @@ export default function Login() {
       const from = location.state?.from;
       navigate(from ? `${from.pathname}${from.search}` : '/');
     } catch (err) {
+      if (err.deviceLimit) return setDeviceLimit(err.deviceLimit);
       showError(err.response?.data?.message || 'Đăng nhập thất bại');
       setShowRecovery(err.response?.data?.code === 'PENDING_DELETION');
     } finally {
@@ -73,6 +77,7 @@ export default function Login() {
       const from = location.state?.from;
       navigate(from ? `${from.pathname}${from.search}` : '/');
     } catch (err) {
+      if (err.deviceLimit) return setDeviceLimit(err.deviceLimit);
       showError(err.response?.data?.message || err.message || 'Xác thực Passkey thất bại');
     } finally {
       setLoading(false);
@@ -88,10 +93,35 @@ export default function Login() {
       const from = location.state?.from;
       navigate(from ? `${from.pathname}${from.search}` : '/');
     } catch (err) {
+      if (err.deviceLimit) return setDeviceLimit(err.deviceLimit);
       showError(err.response?.data?.message || 'Xác thực hai bước thất bại');
     } finally {
       setLoading(false);
     }
+  };
+
+  // Gỡ một thiết bị cũ khi tài khoản đã đủ 5 thiết bị rồi đăng nhập tiếp.
+  const handleReplaceDevice = async (deviceId) => {
+    showError('');
+    setLoading(true);
+    try {
+      await deviceLimit.replace(deviceId);
+      const from = location.state?.from;
+      navigate(from ? `${from.pathname}${from.search}` : '/');
+    } catch (err) {
+      if (err.deviceLimit) return setDeviceLimit(err.deviceLimit);
+      setDeviceLimit(null);
+      await deviceLimit.cancel();
+      showError(err.response?.data?.message || 'Không gỡ được thiết bị');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cancelDeviceLimit = async () => {
+    const pending = deviceLimit;
+    setDeviceLimit(null);
+    await pending.cancel();
   };
 
   return (
@@ -238,6 +268,32 @@ export default function Login() {
         onClose={() => setIsForgotOpen(false)}
       />
       {isRecoveryOpen && <AccountRecoveryModal onClose={() => setIsRecoveryOpen(false)} />}
+      {deviceLimit && (
+        <div className="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="device-limit-title">
+          <div className="modal-box max-w-md">
+            <h3 id="device-limit-title" className="font-bold text-lg">Đã đủ 5 thiết bị</h3>
+            <p className="text-sm text-base-content/60 mt-1">Chọn một thiết bị để gỡ rồi đăng nhập trên máy này. Thiết bị bị gỡ sẽ bị đăng xuất.</p>
+            <div className="flex flex-col gap-2 mt-4">
+              {deviceLimit.devices.map(d => (
+                <div key={d.deviceId} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-base-200 border border-base-300">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold truncate">{d.deviceName}</p>
+                    <p className="text-xs text-base-content/50">
+                      Hoạt động {formatDistanceToNow(new Date(d.lastActiveAt), { addSuffix: true, locale: vi })}
+                    </p>
+                  </div>
+                  <button type="button" className="btn btn-error btn-xs rounded-full flex-shrink-0" disabled={loading} onClick={() => handleReplaceDevice(d.deviceId)}>
+                    Gỡ và đăng nhập
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="modal-action">
+              <button type="button" className="btn btn-ghost btn-sm" disabled={loading} onClick={cancelDeviceLimit}>Hủy</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useEffect } from 'react';
-import { registerDevice, getMe, login as loginApi, verifyTotpLogin as verifyTotpLoginApi, verifyPasskeyLogin as verifyPasskeyLoginApi, logout as logoutApi } from '../api/auth.api';
+import { registerDevice, getDevices, revokeDevice, getMe, login as loginApi, verifyTotpLogin as verifyTotpLoginApi, verifyPasskeyLogin as verifyPasskeyLoginApi, logout as logoutApi } from '../api/auth.api';
 import { setCryptoUserId, clearUserCryptoData, getDeviceId, getE2eeKeyId, getPrivateKey, getPublicKey, generateKeyPair, storePrivateKey, storePublicKey, exportPublicKey, getOrCreateSigningKey } from '../crypto';
 import { clearUserAttachments } from '../storage/attachmentStore';
 import { clearUserOutbox } from '../storage/outboxStore';
@@ -80,10 +80,26 @@ export const AuthProvider = ({ children }) => {
       // Chỉ log message — err (axios error) giữ nguyên err.config.data là request body vừa gửi,
       // gồm cả currentPassword plaintext; log cả object sẽ lộ mật khẩu ra console.
       console.warn('[E2EE] Initial device registration warning:', err.message);
-      await logoutApi().catch(() => {});
-      await clearUserCryptoData().catch(() => {});
-      await clearUserAttachments(data.user._id).catch(() => {});
-      setCryptoUserId(null);
+      const abort = async () => {
+        await logoutApi().catch(() => {});
+        await clearUserCryptoData().catch(() => {});
+        await clearUserAttachments(data.user._id).catch(() => {});
+        setCryptoUserId(null);
+      };
+      // Đủ 5 thiết bị: phiên bootstrap còn hiệu lực nên cho gỡ một thiết bị cũ rồi đăng ký lại.
+      const devices = err.response?.data?.code === 'DEVICE_LIMIT' ? await getDevices().catch(() => null) : null;
+      if (devices) {
+        err.deviceLimit = {
+          devices,
+          replace: async (deviceId) => {
+            await revokeDevice(deviceId, password);
+            return finishLogin(data, password, remember);
+          },
+          cancel: abort,
+        };
+        throw err;
+      }
+      await abort();
       throw err;
     }
 
