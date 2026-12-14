@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ChevronDown } from '../icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { MessageCircleIcon } from '@hugeicons/core-free-icons';
@@ -11,6 +12,8 @@ export default function MessageList({
   canPin, pinnedMessageId, onPinMessage, onUnpinMessage, onPollVote, messageTextColor,
   typing, bottomRef, showScrollBottom, onScrollToBottom,
 }) {
+  // Tin gốc đã thu hồi thì trích dẫn ở tin trả lời cũng phải ẩn, kể cả với dữ liệu lưu từ trước.
+  const deletedIds = useMemo(() => new Set(messages.filter(m => m.isDeleted).map(m => String(m._id))), [messages]);
   return (
     <>
       <div
@@ -37,6 +40,7 @@ export default function MessageList({
               <MessageItem
                 key={msg._id}
                 message={msg}
+                replyToDeleted={deletedIds.has(String(msg.replyTo?._id))}
                 onReact={onReact}
                 onReply={onReply}
                 isGrouped={false}

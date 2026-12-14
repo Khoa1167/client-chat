@@ -241,7 +241,7 @@ function ReactionIcon({ emoji }) {
   return icon ? <HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} /> : <span>{emoji}</span>;
 }
 
-function MessageItem({ message, onReact, onReply, isDM, seenAt, onForwardClick, onEdit, onViewProfile, canPin, isPinned, onPinMessage, onUnpinMessage, onPollVote, messageTextColor }) {
+function MessageItem({ message, replyToDeleted, onReact, onReply, isDM, seenAt, onForwardClick, onEdit, onViewProfile, canPin, isPinned, onPinMessage, onUnpinMessage, onPollVote, messageTextColor }) {
   const { user } = useAuth();
   const { emit } = useSocket();
   const isOwn = message.sender._id?.toString() === user._id?.toString();
@@ -428,7 +428,7 @@ function MessageItem({ message, onReact, onReply, isDM, seenAt, onForwardClick, 
 
           {/* Ẩn URL Cloudinary trần cho ảnh/audio/file — chỉ hiện nhãn tĩnh, không phải nội dung thật */}
           <span className="text-base-content/40 truncate max-w-[200px] italic">
-            {message.replyTo.isDeleted ? 'Tin nhắn đã bị thu hồi' : (
+            {message.replyTo.isDeleted || replyToDeleted ? 'Tin nhắn đã bị thu hồi' : (
               message.replyTo.type === 'audio' ? 'Tin nhắn thoại' :
               message.replyTo.type === 'image' ? '[Hình ảnh]' :
               message.replyTo.type === 'file' ? `[Tệp: ${message.replyTo.fileName || 'Tài liệu'}]` :

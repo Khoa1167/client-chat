@@ -248,6 +248,7 @@ export default function AdminPage() {
   const [resolvingId, setResolvingId] = useState(null);
   const [dismissTarget, setDismissTarget] = useState(null);
   const [approvedUser, setApprovedUser] = useState(null);
+  const [banningApproved, setBanningApproved] = useState(false);
 
   useEffect(() => {
     getReports()
@@ -276,6 +277,20 @@ export default function AdminPage() {
     }
   };
 
+  // Khóa người bị báo cáo ngay sau khi duyệt báo cáo.
+  const handleBanApproved = async () => {
+    setBanningApproved(true);
+    try {
+      await banUser(approvedUser._id);
+      toast.success(`Đã khóa tài khoản ${approvedUser.nickname || approvedUser.username}`);
+      setApprovedUser(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Không thể khóa tài khoản');
+    } finally {
+      setBanningApproved(false);
+    }
+  };
+
   const counts = {
     all: reports.length,
     pending: reports.filter(r => r.status === 'pending').length,
@@ -293,7 +308,7 @@ export default function AdminPage() {
         onOpenProfile={() => setShowProfile(true)}
       />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto pb-16 md:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto pb-44 md:pb-28">
         <div className="flex items-center justify-between gap-3 bg-base-100 border-b border-base-300 px-4 sm:px-6 py-4">
           <div className="flex items-center gap-2 min-w-0">
             <ShieldAlert className="w-5 h-5 text-primary flex-shrink-0" />
@@ -449,12 +464,8 @@ export default function AdminPage() {
             <Button onClick={() => setApprovedUser(null)} size="sm" pill className="bg-base-200">
               Đóng
             </Button>
-            <Button
-              disabled
-              title="Tính năng đang phát triển"
-              variant="error" size="sm" pill className="opacity-50 cursor-not-allowed"
-            >
-              Hạn chế
+            <Button onClick={handleBanApproved} disabled={banningApproved} variant="error" size="sm" pill>
+              {banningApproved ? 'Đang khóa...' : 'Khóa tài khoản'}
             </Button>
           </div>
         </Modal>
