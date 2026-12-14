@@ -68,7 +68,7 @@ export class BotAvatarScene {
     this.scene.add(this.vrm.scene);
     ThreeVRM.VRMUtils.rotateVRM0(this.vrm);
     this.idleAnimator = new VrmIdleAnimator(this.vrm);
-    this.fitCameraToBust();
+    this.fitCameraToPortrait();
 
     return this.vrm;
   }
@@ -89,19 +89,34 @@ export class BotAvatarScene {
     this.mixer.clipAction(clip).setLoop(THREE.LoopRepeat, Infinity).play();
   }
 
-  fitCameraToBust() {
-    const box = new THREE.Box3().setFromObject(this.vrm.scene);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-
-    const bustY = box.min.y + size.y * 0.75;
-    const distance = Math.max(size.x, size.y * 0.4, size.z) * 2.2;
-
-    this.camera.position.set(center.x, bustY, center.z + distance);
-    this.camera.lookAt(center.x, bustY, center.z);
+  // Khung chân dung: lấy đầu làm tâm, chiều cao khung tính theo khoảng hông–đầu để hợp mọi cỡ model.
+  fitCameraToPortrait() {
+    const humanoid = this.vrm.humanoid;
+    this.headBone = humanoid?.getRawBoneNode('head') ?? null;
+    const hips = humanoid?.getRawBoneNode('hips');
+    if (!this.headBone || !hips) return;
+    this.vrm.scene.updateMatrixWorld(true);
+    const head = this.headBone.getWorldPosition(new THREE.Vector3());
+    const torso = Math.max(head.y - hips.getWorldPosition(new THREE.Vector3()).y, 0.2);
+    const frameHeight = torso * 0.95;
+    this.portrait = {
+      lift: torso * 0.08,
+      distance: frameHeight / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)),
+    };
     this.camera.near = 0.01;
-    this.camera.far = distance * 10;
+    this.camera.far = this.portrait.distance * 10;
     this.camera.updateProjectionMatrix();
+    this.aimAtHead(1);
+  }
+
+  // Bám theo đầu để hoạt ảnh làm nhân vật dịch chuyển cũng không lệch khỏi tâm khung.
+  aimAtHead(smoothing) {
+    if (!this.headBone || !this.portrait) return;
+    const head = this.headBone.getWorldPosition(this.headTarget ??= new THREE.Vector3());
+    head.y += this.portrait.lift;
+    (this.lookTarget ??= head.clone()).lerp(head, smoothing);
+    this.camera.position.set(this.lookTarget.x, this.lookTarget.y, this.lookTarget.z + this.portrait.distance);
+    this.camera.lookAt(this.lookTarget);
   }
 
   animate = () => {
@@ -118,6 +133,7 @@ export class BotAvatarScene {
     if (this.mixer) this.idleAnimator?.blink(delta);
     else this.idleAnimator?.update(delta, elapsed);
     this.vrm?.update(delta);
+    this.aimAtHead(0.25);
     this.renderer.render(this.scene, this.camera);
   };
 

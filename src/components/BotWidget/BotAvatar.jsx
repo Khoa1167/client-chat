@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-const DEFAULT_MODEL_URL = '/models/AvatarSample_B.vrm';
+// Hình mặc định là ảnh vector; chỉ nạp three.js khi người dùng tự tải model VRM.
+const DEFAULT_IMAGE_URL = '/ivy.svg';
 const DEFAULT_ANIMATION_URL = '/models/idle_loop.vrma';
 
 export default function BotAvatar({
@@ -12,10 +13,10 @@ export default function BotAvatar({
   const sceneRef = useRef(null);
   const [error, setError] = useState(null);
   const [failedUrl, setFailedUrl] = useState(null);
-  const effectiveUrl = modelUrl && modelUrl !== failedUrl ? modelUrl : DEFAULT_MODEL_URL;
+  const effectiveUrl = modelUrl && modelUrl !== failedUrl ? modelUrl : null;
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!effectiveUrl || !containerRef.current) return;
     let disposed = false;
     import('./BotAvatarScene').then(async ({ BotAvatarScene }) => {
       if (disposed || !containerRef.current) return;
@@ -31,11 +32,7 @@ export default function BotAvatar({
           return;
         }
         console.error('[BotAvatar] Lỗi tải model:', err);
-        if (effectiveUrl !== DEFAULT_MODEL_URL) {
-          setFailedUrl(effectiveUrl);
-          return;
-        }
-        setError(err.message);
+        setFailedUrl(effectiveUrl);
       }
     }).catch((err) => {
       if (!disposed) setError(err.message);
@@ -48,6 +45,10 @@ export default function BotAvatar({
       scene?.destroy();
     };
   }, [animationUrl, effectiveUrl]);
+
+  if (!effectiveUrl) {
+    return <img src={DEFAULT_IMAGE_URL} alt="" draggable={false} className={`${className} object-cover`} />;
+  }
 
   return (
     <div className={className}>
