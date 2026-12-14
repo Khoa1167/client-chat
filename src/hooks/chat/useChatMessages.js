@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  cacheMessages, getCachedMessagesPage, updateCachedMessage, deleteCachedMessage, messageAad,
+  cacheMessages, getCachedMessagesPage, updateCachedMessage, deleteCachedMessage, markCachedMessageDeleted, messageAad,
 } from '../../crypto';
 import {
   decryptIncomingMessage as decryptIncomingMessageFor,
@@ -155,10 +155,12 @@ export default function useChatMessages(room, user, { emit, on, isConnected }, {
     });
 
     const offDeleted = on('message:deleted', ({ messageId }) => {
-      setMessages(prev =>
-        prev.map(m => m._id === messageId ? { ...m, isDeleted: true } : m)
-      );
-      patchCache(messageId, { isDeleted: true, content: 'Tin nhắn đã bị thu hồi', decryptedText: 'Tin nhắn đã bị thu hồi', rawContent: null });
+      // Trích dẫn ở các tin trả lời cũng phải ẩn nội dung gốc.
+      setMessages(prev => prev.map(m => {
+        if (m._id === messageId) return { ...m, isDeleted: true };
+        return String(m.replyTo?._id) === messageId ? { ...m, replyTo: { ...m.replyTo, isDeleted: true, content: '' } } : m;
+      }));
+      markCachedMessageDeleted(user._id, room._id, messageId).catch(() => {});
     });
 
     const offReacted = on('message:reacted', ({ messageId, reactions }) => {

@@ -365,7 +365,9 @@ function MessageItem({ message, onReact, onReply, isDM, seenAt, onForwardClick, 
       <div id={`msg-${message._id}`} className={`flex flex-col mb-2 px-2 transition-all duration-300 rounded-lg ${isOwn ? 'items-end' : 'items-start'}`}>
         <div className="flex items-end gap-2">
           {!isOwn && (
-            <div className="w-8 h-8 rounded-full bg-base-200 flex-shrink-0" />
+            <div className="w-8 h-8 rounded-full bg-primary text-primary-content flex-shrink-0 flex items-center justify-center font-bold text-xs opacity-60">
+              {senderName[0].toUpperCase()}
+            </div>
           )}
           <div className={`chat-bubble chat-bubble-neutral text-xs italic text-base-content/40 bg-base-200 border border-base-300 ${
             isOwn ? 'rounded-br-[4px]' : 'rounded-bl-[4px]'
@@ -511,7 +513,7 @@ function MessageItem({ message, onReact, onReply, isDM, seenAt, onForwardClick, 
               <div className="relative inline-block">
                 <EncryptedImage
                   message={message}
-                  className="w-[160px] h-[160px] rounded-2xl cursor-pointer object-cover border border-base-300 shadow-xs hover:opacity-90 transition-opacity"
+                  className="max-w-[240px] max-h-[240px] min-w-[120px] min-h-[96px] w-auto h-auto rounded-2xl cursor-pointer object-contain border border-base-300 shadow-xs hover:opacity-90 transition-opacity"
                   onClick={() => setShowImageViewer(true)}
                 />
               </div>

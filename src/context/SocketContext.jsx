@@ -4,7 +4,7 @@ import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 import { toast } from '../components/common/toastStore';
 import { debugLog } from '../utils/debugLog';
-import { cacheMessages, updateCachedMessage } from '../crypto';
+import { cacheMessages, markCachedMessageDeleted, updateCachedMessage } from '../crypto';
 import { getMyRooms } from '../api/rooms.api';
 import { noteRoomEpoch } from '../utils/roomEpochs';
 import { getOutboxEntries, onOutboxChange, removeOutboxEntry, updateOutboxStatus } from '../storage/outboxStore';
@@ -186,7 +186,7 @@ export const SocketProvider = ({ children }) => {
         } else if (event === 'poll:voted' && roomId) {
           await updateCachedMessage(user._id, roomId, payload.messageId, { pollVotes: payload.pollVotes, rawContent: null });
         } else if (event === 'message:deleted' && roomId) {
-          await updateCachedMessage(user._id, roomId, payload.messageId, { isDeleted: true, content: 'Tin nhắn đã bị thu hồi', iv: null, tag: null });
+          await markCachedMessageDeleted(user._id, roomId, payload.messageId);
         }
         mailboxEmitter.dispatchEvent(new CustomEvent(event, { detail: payload }));
         if (id) socket.emit('mailbox:ack', { id });
