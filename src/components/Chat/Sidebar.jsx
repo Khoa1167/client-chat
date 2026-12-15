@@ -282,7 +282,7 @@ export default function Sidebar({ activeRoom, onSelectRoom }) {
       </div>
 
       {/* Vùng cuộn danh sách phòng & bạn bè */}
-      <div className="flex-1 overflow-y-auto hide-scrollbar px-3 py-1 flex flex-col gap-1">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden hide-scrollbar px-3 py-1 flex flex-col gap-1">
 
         {/* Form tạo phòng */}
         {showCreate && (
@@ -312,7 +312,7 @@ export default function Sidebar({ activeRoom, onSelectRoom }) {
         )}
 
         <h2 className="text-xs font-bold text-base-content/40 uppercase tracking-wider px-3 pt-1 pb-1">Gần đây</h2>
-        <ul className="menu menu-lg p-0 gap-1 flex-nowrap">
+        <ul className="menu menu-lg p-0 gap-1 flex-nowrap w-full">
           {rooms.length === 0 && (
             <p className="text-xs text-center text-base-content/50 py-8 px-3 italic">
               Chưa có cuộc trò chuyện nào. Hãy tạo phòng mới!
@@ -338,9 +338,9 @@ export default function Sidebar({ activeRoom, onSelectRoom }) {
             const lastMsg = room.lastMessage;
 
             return (
-              <li key={room._id}>
+              <li key={room._id} className="w-full min-w-0">
                 <a
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl ${isActive ? 'active font-semibold' : ''}`}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl min-w-0 max-w-full ${isActive ? 'active font-semibold' : ''}`}
                   onClick={() => onSelectRoom(room)}
                 >
                   {room.isDM ? (
@@ -405,7 +405,7 @@ export default function Sidebar({ activeRoom, onSelectRoom }) {
         {friendMatches.length > 0 && (
           <>
             <h2 className="text-xs font-bold text-base-content/40 uppercase tracking-wider px-3 pt-2 pb-1">Bạn bè</h2>
-            <ul className="menu menu-lg p-0 gap-1 flex-nowrap">
+            <ul className="menu menu-lg p-0 gap-1 flex-nowrap w-full">
               {friendMatches.map(friend => (
                 <li key={friend._id}>
                   <a className="flex items-center gap-3 px-3 py-2.5 rounded-xl" onClick={() => openFriendDM(friend._id)}>

@@ -1,8 +1,10 @@
-import { safeGet, safeSet } from './safeStorage';
+import { safeSet } from './safeStorage';
 
 const STORAGE_KEY = 'onDeviceTranscription';
 
-export const isOnDeviceEnabled = () => safeGet(localStorage, STORAGE_KEY) === '1';
+// ponytail: Whisper trên máy đang lỗi nên tạm tắt hẳn; trả lại dòng dưới khi Whisper chạy lại.
+// export const isOnDeviceEnabled = () => safeGet(localStorage, STORAGE_KEY) === '1';
+export const isOnDeviceEnabled = () => false;
 
 export const setOnDeviceEnabled = (enabled) => {
   safeSet(localStorage, STORAGE_KEY, enabled ? '1' : '0');

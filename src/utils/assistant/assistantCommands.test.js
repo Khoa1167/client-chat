@@ -73,6 +73,7 @@ test('parse lệnh gọi, kết thúc cuộc gọi và hủy', () => {
   assert.deepEqual(parseCommand('gọi điện cho Bob'), { action: 'start_audio_call', params: { recipientQuery: 'bob' } });
   assert.deepEqual(parseCommand('gọi điện thoại cho Lan Anh'), { action: 'start_audio_call', params: { recipientQuery: 'lan anh' } });
   assert.deepEqual(parseCommand('gọi Bob'), { action: 'start_audio_call', params: { recipientQuery: 'bob' } });
+  assert.equal(parseCommand('Gợi ý 3 mẹo thuyết trình')?.action === 'start_audio_call', false);
   assert.deepEqual(parseCommand('gọi video cho Bob'), { action: 'start_video_call', params: { recipientQuery: 'bob' } });
   assert.deepEqual(parseCommand('kết thúc cuộc gọi'), { action: 'end_call', params: {} });
   assert.deepEqual(parseCommand('Hủy!'), { action: 'cancel_pending', params: {} });

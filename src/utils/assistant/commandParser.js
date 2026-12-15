@@ -15,7 +15,7 @@ const RULES = [
   { action: 'start_video_call', pattern: /^goi video$/ },
   { action: 'start_audio_call', pattern: /^goi(?: (?:dien thoai|dien|thoai))?$/ },
   { action: 'start_video_call', pattern: /^goi video (?:cho |voi )?(.+)$/, query: 1 },
-  { action: 'start_audio_call', pattern: /^goi (?:(?:dien thoai|dien|thoai) )?(?:cho )?(.+)$/, query: 1 },
+  { action: 'start_audio_call', pattern: /^goi (?!y\b)(?:(?:dien thoai|dien|thoai) )?(?:cho )?(.+)$/, query: 1 },
   { action: 'end_call', pattern: /^(?:ket thuc cuoc goi|dung cuoc goi|tat may|cup may|dap may)$/ },
   { action: 'cancel_pending', pattern: /^(?:huy|huy bo|dung lai)$/ },
 ];

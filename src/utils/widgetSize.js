@@ -2,7 +2,7 @@
 export const DEFAULT_SIZE = { w: 320, h: 420 };
 export const MIN_SIZE = { w: 300, h: 360 };
 export const VIEWPORT_GAP = 20;
-const MOBILE_MAX_WIDTH = 639;
+const MOBILE_MAX_WIDTH = 767;
 
 // Điện thoại (Android hoặc cửa sổ hẹp) mở panel toàn màn hình, không đổi kích thước.
 export const isMobileViewport = (width, platform) => platform === 'android' || width <= MOBILE_MAX_WIDTH;

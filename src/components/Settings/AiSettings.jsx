@@ -9,7 +9,7 @@ const AI_MODES = [
   {
     value: 'hybrid',
     label: 'Hybrid',
-    description: 'Thông minh hơn: dùng quy tắc, model local và Gemini. Nội dung bạn gửi cho trợ lý có thể rời máy tới Gemini và không còn mã hóa đầu cuối.',
+    description: 'Thông minh hơn: dùng quy tắc trên máy và Gemini. Nội dung bạn gửi cho trợ lý có thể rời máy tới Gemini và không còn mã hóa đầu cuối.',
   },
   {
     value: 'private',

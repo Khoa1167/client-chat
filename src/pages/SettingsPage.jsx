@@ -30,7 +30,6 @@ import {
   uploadAvatar, removeAvatar, uploadCover, removeCover, requestEmailChange, verifyEmailChange,
 } from '../api/auth.api';
 import { getDeviceId } from '../crypto';
-import { isOnDeviceEnabled, setOnDeviceEnabled } from '../utils/onDeviceTranscriber';
 import { isLinkPreviewEnabled, setLinkPreviewEnabled } from '../utils/fetchLinkPreview';
 import { Capacitor } from '@capacitor/core';
 import useTimedMessage from '../hooks/useTimedMessage';
@@ -382,9 +381,6 @@ export default function SettingsPage() {
   const [privacyError, showPrivacyError] = useTimedMessage();
   const [privacySuccess, showPrivacySuccess] = useTimedMessage();
 
-  // Riêng trình duyệt này (localStorage, không đồng bộ server) — bật/tắt phiên âm giọng nói
-  // on-device cho voice note (xem client/src/utils/onDeviceTranscriber.js, MessageItem.jsx).
-  const [onDeviceOn, setOnDeviceOn] = useState(isOnDeviceEnabled);
   const [linkPreviewOn, setLinkPreviewOn] = useState(isLinkPreviewEnabled);
   const [pushEnabled, setPushEnabled] = useState(() => isPushNotificationsEnabled(user?._id));
   const [pushLoading, setPushLoading] = useState(false);
@@ -987,8 +983,9 @@ export default function SettingsPage() {
 
             {/* Phiên âm on-device — riêng trình duyệt này, không đồng bộ tài khoản nên tách khỏi
                 form Riêng tư ở trên (bấm là ghi localStorage ngay, không cần nút Lưu riêng). */}
-            {tab === 'privacy' && (
+            {tab === 'privacy' && Capacitor.isNativePlatform() && (
               <div className="mt-4 pt-4 border-t border-base-300">
+                {/* ponytail: ẩn công tắc phiên âm trên thiết bị vì Whisper đang lỗi; mở lại cùng isOnDeviceEnabled.
                 <label className="flex items-center justify-between gap-3 text-xs cursor-pointer bg-base-100 rounded-xl px-3 py-2.5 border border-base-300">
                   <span className="flex-1 min-w-0">
                     <span className="font-semibold">Phiên âm giọng nói trên thiết bị</span>
@@ -1009,8 +1006,9 @@ export default function SettingsPage() {
                     }}
                   />
                 </label>
+                */}
                 {Capacitor.isNativePlatform() && (
-                  <label className="mt-3 flex items-center justify-between gap-3 text-xs cursor-pointer bg-base-100 rounded-xl px-3 py-2.5 border border-base-300">
+                  <label className="flex items-center justify-between gap-3 text-xs cursor-pointer bg-base-100 rounded-xl px-3 py-2.5 border border-base-300">
                     <span className="flex-1 min-w-0">
                       <span className="font-semibold">Xem trước liên kết</span>
                       <br />

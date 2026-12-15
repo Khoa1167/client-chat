@@ -8,8 +8,8 @@ const DESKTOP = { width: 1440, height: 900 };
 
 test('điện thoại là Android hoặc cửa sổ hẹp, desktop thì không', () => {
   assert.equal(isMobileViewport(390, 'web'), true);
-  assert.equal(isMobileViewport(639, 'web'), true);
-  assert.equal(isMobileViewport(640, 'web'), false);
+  assert.equal(isMobileViewport(767, 'web'), true);
+  assert.equal(isMobileViewport(768, 'web'), false);
   assert.equal(isMobileViewport(1440, 'android'), true);
   assert.equal(isMobileViewport(1440, 'electron'), false);
 });
