@@ -27,12 +27,15 @@ export default function useDraggableWidget({ isMinimized, widthLimit, heightLimi
   }, [isMinimized, widthLimit, heightLimit, bottomInset]);
 
   useEffect(() => {
+    // Đang thu nhỏ thì bám lại góc dưới phải (giữ bottomInset khi bàn phím ảo làm đổi chiều cao màn hình).
     const handleResize = () => {
-      setPosition(prev => clampPosition(prev.x, prev.y, widthLimit, heightLimit));
+      setPosition(prev => (isMinimized
+        ? clampPosition(window.innerWidth - widthLimit - 10, window.innerHeight - heightLimit - bottomInset, widthLimit, heightLimit)
+        : clampPosition(prev.x, prev.y, widthLimit, heightLimit)));
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [widthLimit, heightLimit]);
+  }, [isMinimized, widthLimit, heightLimit, bottomInset]);
 
   const clamp = (deltaX, deltaY) => clampPosition(
     elementStartRef.current.x + deltaX,
