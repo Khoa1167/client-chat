@@ -5,9 +5,11 @@ import Button from '../common/Button';
 import { toast } from '../common/toastStore';
 import { REACTIONS, REACTION_ICONS, ReactionIcon, PostDialog, AuthorLink, ListStatus, errorText } from './PostShared';
 
-// Nút cảm xúc: bấm mở hàng icon (như thả cảm xúc tin nhắn); bấm lại icon đang chọn = bỏ cảm xúc
+// Nút cảm xúc: bấm mở hàng icon; bấm lại icon đang chọn = bỏ cảm xúc. Hiển thị lựa chọn ngay, gửi server sau.
 export function ReactionButton({ postId, commentId, value, onChanged }) {
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(undefined);
+  const wanted = useRef(null);
+  const sending = useRef(false);
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   useEffect(() => {
@@ -18,17 +20,25 @@ export function ReactionButton({ postId, commentId, value, onChanged }) {
     document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', esc); };
   }, [open]);
-  const current = REACTIONS[value] ? value : null;
+  const shown = pending !== undefined ? pending : value;
+  const current = REACTIONS[shown] ? shown : null;
+  // Đổi ý khi yêu cầu trước chưa xong: chỉ gửi tiếp lựa chọn cuối cùng.
   const choose = async kind => {
-    setOpen(false); setBusy(true);
-    try { onChanged(await reactToPost(postId, kind === current ? null : kind, commentId)); }
-    catch (err) { toast.error(errorText(err)); }
-    finally { setBusy(false); }
+    const next = kind === current ? null : kind;
+    setOpen(false); setPending(next); wanted.current = next;
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      let sent; let result;
+      do { sent = wanted.current; result = await reactToPost(postId, sent, commentId); } while (sent !== wanted.current);
+      onChanged(result);
+    } catch (err) { toast.error(errorText(err)); }
+    finally { sending.current = false; setPending(undefined); }
   };
   const small = Boolean(commentId);
   const color = current ? REACTION_ICONS[current].color : '';
   return <div ref={box} className={`relative inline-flex ${small ? '' : 'w-full'}`}>
-    <button type="button" disabled={busy} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(v => !v)}
+    <button type="button" aria-busy={pending !== undefined} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(v => !v)}
       aria-label={`${commentId ? 'Cảm xúc bình luận' : 'Cảm xúc bài viết'}: ${current ? REACTIONS[current] : 'chưa chọn'}`}
       className={small ? `inline-flex items-center gap-1 font-semibold hover:underline ${color}` : `btn btn-ghost btn-sm w-full gap-1.5 px-1 ${color || 'text-base-content/70'}`}>
       <ReactionIcon kind={current || 'like'} size={small ? 14 : 18} />{current ? REACTIONS[current] : 'Thích'}
