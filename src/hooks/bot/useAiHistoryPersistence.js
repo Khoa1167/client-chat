@@ -4,7 +4,7 @@ import {
   createAiConversation, deleteAiConversation, listAiConversations, listAiMessages, saveAiMessage,
 } from '../../api/ai.api';
 import {
-  createAiConversationMaterial, decryptAiMessage, encryptAiMessage, getAiConversationKey,
+  createAiConversationMaterial, decryptAiMessage, encryptAiMessage, getAiConversationKey, hasAiConversationKey,
 } from '../../crypto/aiConversationCrypto';
 import { clearAiHistory, loadAiHistory, saveAiHistory } from '../../storage/aiHistoryStore';
 
@@ -57,7 +57,7 @@ export default function useAiHistoryPersistence({
     loadedForRef.current = null;
     (async () => {
       if (syncAiHistory) {
-        const remote = await listAiConversations();
+        const remote = (await listAiConversations()).filter(hasAiConversationKey);
         if (!active) return;
         setConversations(remote);
         if (remote[0]) {

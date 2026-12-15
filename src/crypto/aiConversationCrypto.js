@@ -23,6 +23,9 @@ export async function createAiConversationMaterial(devices) {
   return { clientConversationId, keyEnvelopes, key };
 }
 
+// Hội thoại có bản bọc khóa cho thiết bị này hay không (thiết bị mới sau khi đăng nhập lại thì không).
+export const hasAiConversationKey = (conversation) => Boolean(conversation.keyEnvelopes?.[getE2eeKeyId()]);
+
 export async function getAiConversationKey(conversation) {
   const storageId = keyStorageId(conversation.clientConversationId);
   const cached = await getPrivateKey(storageId);
